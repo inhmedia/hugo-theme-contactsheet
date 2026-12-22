@@ -1,0 +1,10 @@
+{{- /* Letters in the longest word. The styles make a heading smaller when that
+word wouldn't fit its column. A word can break after a hyphen, so the hyphen
+counts with what's before it.
+
+  partial "shapes/letters.html" $title */ -}}
+{{- $most := 1 -}}
+{{- range split (replaceRE `[\s\p{Z}]+` " " (replace . "-" "- ")) " " -}}
+  {{- $most = math.Max $most (strings.RuneCount .) -}}
+{{- end -}}
+{{- return int $most -}}

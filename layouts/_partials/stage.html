@@ -1,0 +1,38 @@
+{{- /* The enlarged frame. Its box keeps one shape on a page, so nothing moves when
+a photo of another shape is chosen. Previous and Next are links to those photos;
+the script enlarges them here instead, and puts the new photo's alt text in
+[data-alt] for screen readers.
+
+The picture has decoding="sync" because with "async" the browser sometimes paints
+the empty black frame first, which flashes when you step through photos.
+
+  partial "stage.html" (dict "photos" $photos "current" $first "tall" false "captions" true) */ -}}
+{{- $current := .current -}}
+{{- $photos := .photos -}}
+{{- $count := len $photos -}}
+{{- $at := 0 -}}
+{{- /* The longest texts hold the space, so the page stays still while the text changes. */ -}}
+{{- $title := "" -}}
+{{- $place := "" -}}
+{{- $caption := "" -}}
+{{- range $index, $photo := $photos -}}
+  {{- if eq .id $current.id }}{{ $at = $index }}{{ end -}}
+  {{- if gt (strings.RuneCount .title) (strings.RuneCount $title) }}{{ $title = .title }}{{ end -}}
+  {{- if gt (strings.RuneCount .place) (strings.RuneCount $place) }}{{ $place = .place }}{{ end -}}
+  {{- if gt (strings.RuneCount .caption) (strings.RuneCount $caption) }}{{ $caption = .caption }}{{ end -}}
+{{- end -}}
+<figure class="stage{{ if .tall }} stage--tall{{ end }}" id="stage" data-viewer>
+  <img src="{{ $current.large.src }}" srcset="{{ $current.large.srcset }}" sizes="{{ partial "shapes/stage-sizes.html" (dict "photo" $current.large "tall" .tall) }}" width="{{ $current.large.width }}" height="{{ $current.large.height }}" alt="{{ $current.alt }}" fetchpriority="high" decoding="sync" />
+  <figcaption class="cap">
+    <span class="cap__what" aria-live="polite"><span class="cap__title" data-longest="{{ $title }}"><span data-title>{{ $current.title }}</span></span> <span class="cap__frame num" data-longest="{{ $place }}"><span data-place>{{ $current.place }}</span></span> <span class="sr" data-alt></span></span>
+    {{- if gt $count 1 }}
+    <span class="cap__move"><a href="{{ (index $photos (mod (add $at $count -1) $count)).path }}" data-previous>Previous</a><a href="{{ (index $photos (mod (add $at 1) $count)).path }}" data-next>Next</a></span>
+    {{- end }}
+    {{- if and .captions $caption }}
+    <span class="cap__text" aria-live="polite" data-longest="{{ $caption }}"><span data-caption>{{ $current.caption }}</span></span>
+    {{- end }}
+  </figcaption>
+</figure>
+{{- with resources.Get "js/viewer.ts" | js.Build (dict "targetPath" "js/viewer.js" "format" "esm" "target" "es2022" "minify" true) | fingerprint }}
+<script type="module" src="{{ .RelPermalink }}"></script>
+{{- end }}

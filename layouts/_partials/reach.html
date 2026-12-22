@@ -1,0 +1,14 @@
+{{- /* How to get in touch: a form when params.contact.form is set, and the email
+address. */ -}}
+{{- $site := partialCached "settings.html" . -}}
+{{- with $site.form }}
+<form class="form" action="{{ . }}" method="post">
+  <label class="field"><span>Name</span><input type="text" name="name" autocomplete="name" required /></label>
+  <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required /></label>
+  <label class="field field--wide"><span>Message</span><textarea name="message" rows="7" required></textarea></label>
+  <button class="button" type="submit">Send message</button>
+</form>
+{{- end }}
+{{- with $site.email }}
+<p class="reach" style="--letters: {{ partial "shapes/letters.html" . }}"><a href="mailto:{{ . }}">{{ . }}</a></p>
+{{- end }}

@@ -1,0 +1,10 @@
+{{- /* `sizes` for the enlarged frame, whose size on wide screens also depends on
+the window's height.
+
+  partial "shapes/stage-sizes.html" (dict "photo" $photo "tall" true) */ -}}
+{{- $wide := cond .tall 1.25 1.5 -}}
+{{- $narrow := cond .tall 0.8 1.5 -}}
+{{- $height := cond .tall "125vh - 11.25rem" "150vh - 13.5rem" -}}
+{{- return printf "(min-width: 64rem) calc(min(77.5rem, 67vw, %s) * %s), calc((100vw - 2rem) * %s)" $height
+  (partial "shapes/share.html" (dict "photo" .photo "frame" $wide))
+  (partial "shapes/share.html" (dict "photo" .photo "frame" $narrow)) -}}

@@ -1,0 +1,17 @@
+{{- /* The picture a series is shared with: its first final, whole, on a 1200 by
+630 card of film black. Sites that show the card would crop the photo itself.
+The color is --color-film from tokens.css, which Hugo can't read.
+
+  partialCached "photos/card.html" (dict "photo" $photo "id" $series.id) $series.id */ -}}
+{{- $film := "#0e0c09" -}}
+{{- $out := false -}}
+{{- $scale := math.Min (div 1200.0 .photo.width) (div 630.0 .photo.height) -}}
+{{- $width := int (math.Max 1 (math.Round (mul .photo.width $scale))) -}}
+{{- $height := int (math.Max 1 (math.Round (mul .photo.height $scale))) -}}
+{{- $left := div (sub 1200 $width) 2 -}}
+{{- $top := div (sub 630 $height) 2 -}}
+{{- $around := images.Padding $top (sub 1200 $width $left) (sub 630 $height $top) $left $film -}}
+{{- with partial "photos/copy.html" (dict "photo" .photo "how" (printf "resize %dx%d jpg q82 Lanczos %s" $width $height $film) "more" $around) -}}
+  {{- $out = dict "url" (resources.Copy (printf "og/%s.jpg" $.id) .).Permalink "width" 1200 "height" 630 -}}
+{{- end -}}
+{{- return $out -}}

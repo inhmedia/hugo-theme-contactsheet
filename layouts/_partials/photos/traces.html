@@ -1,0 +1,70 @@
+{{- /* Whether a file says where a photo was taken or which camera took it, for
+the files Hugo publishes as they are: { verdict, what, picture, svg, sidecar }.
+The verdict is "found"; "raw" for a raw camera file, which always names the
+camera; "unknown" for metadata packed where the theme can't read it, with what
+naming that; or "", also for a file that isn't a picture. A copyright, the
+photographer's name, the software and dates are fine. picture says whether the
+file is a picture at all, which an SVG is only when it's found. svg is
+"metadata" or "photo" for what was found in an SVG, "photo" also for a photo in it
+the theme can't read, with what naming that, and "compressed" for a .svgz.
+sidecar says whether the file is an XMP sidecar. The bytes are read by
+photos/bytes.html.
+
+A picture is known by its first bytes as well as its name, so a JPEG named
+IMG_0001.JPG_original, a.jpg.bak or IMG_0001.THM, or with no ending, is one. A
+file whose ending is never a picture's isn't read. One over 16 MB that has no
+picture ending is read only when images.Config, which reads just its first bytes,
+finds a JPEG, PNG, GIF, WebP or BMP in it, so a large video or archive with
+another ending isn't read whole. An XMP sidecar, a .xmp file or one that starts as
+XMP does, is judged as its photo is. An SVG is read for its metadata and the
+photos it holds; a compressed one, .svgz, can't be read. The theme reads the bytes, because Hugo doesn't
+read this from every kind of file, and the site's [imaging.exif] settings hide it
+from .Exif. It looks at:
+- EXIF, in the TIFF tables that a TIFF is and that the other kinds keep it in
+  (see photos/tiff.html);
+- XMP, which is text, wherever it is (see photos/xmp.html);
+- IPTC in Photoshop's blocks (see photos/photoshop.html);
+- what it can't read: compressed PNG text chunks, "Raw profile type" chunks,
+  which hold EXIF, XMP or IPTC in hex, compressed XMP in HEIC and AVIF, and the
+  compressed boxes of JPEG XL.
+Each search starts with fixed bytes, which Go finds quickly, and the TIFF tables
+are read by their offsets, so a photo of 12 MB takes a few milliseconds.
+
+  partial "photos/traces.html" "static/me.jpg" */ -}}
+{{- $path := . -}}
+{{- $verdict := "" -}}
+{{- $what := "" -}}
+{{- $photo := partial "photos/kind.html" $path -}}
+{{- $isPicture := ne $photo "" -}}
+{{- $found := "" -}}
+{{- $sidecar := false -}}
+{{- if findRE `(?i)\.(3fr|ari|arw|bay|cap|cr2|cr3|crw|dcr|dcs|dng|drf|eip|erf|fff|gpr|iiq|k25|kdc|mdc|mef|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|r3d|raf|raw|rw2|rwl|rwz|sr2|srf|srw|x3f)$` $path 1 -}}
+  {{- $verdict = "raw" -}}
+  {{- $isPicture = true -}}
+{{- else if findRE `(?i)\.svgz$` $path 1 -}}
+  {{- $verdict = "unknown" -}}
+  {{- $what = "a compressed SVG" -}}
+  {{- $found = "compressed" -}}
+  {{- $isPicture = true -}}
+{{- else if not (findRE `(?i)\.(md|markdown|mdown|mkd|mkdn|html?|xml|xsl|json|jsonld|toml|ya?ml|txt|csv|tsv|css|scss|sass|less|m?js|cjs|ts|map|wasm|pdf|woff2?|ttf|otf|eot|mp3|m4a|aac|wav|flac|ogg|oga|opus|mp4|m4v|mov|webm|mkv|avi|zip|gz|tgz|bz2|xz|7z|rar|tar|dmg|iso|epub|docx?|xlsx?|pptx?|odt|ods|rtf|webmanifest|asc|sig|pem|crt|gpx|kml|vtt|srt|ics|vcf)$` $path 1) -}}
+  {{- $size := 0 -}}
+  {{- with try (os.Stat $path) }}{{ if not .Err }}{{ $size = .Value.Size }}{{ end }}{{ end -}}
+  {{- $named := findRE `(?i)\.xmp$` $path 1 -}}
+  {{- $svg := findRE `(?i)\.svg$` $path 1 -}}
+  {{- /* or stops at the first true, so images.Config runs only for a large file. */ -}}
+  {{- $whole := or $photo $named $svg (le $size 16777216) (not (try (images.Config $path)).Err) -}}
+  {{- $read := dict "Err" false "Value" "" -}}
+  {{- if $whole }}{{ $read = try (readFile $path) }}{{ end -}}
+  {{- if $read.Err -}}
+    {{- $verdict = "unknown" -}}
+    {{- $what = "something the theme can't open" -}}
+  {{- else -}}
+    {{- $said := partial "photos/bytes.html" (dict "data" $read.Value "named" $photo "sidecar" $named "svg" $svg) -}}
+    {{- $verdict = $said.verdict -}}
+    {{- $what = $said.what -}}
+    {{- $isPicture = $said.picture -}}
+    {{- $found = $said.svg -}}
+    {{- $sidecar = $said.sidecar -}}
+  {{- end -}}
+{{- end -}}
+{{- return dict "verdict" $verdict "what" $what "picture" $isPicture "svg" $found "sidecar" $sidecar -}}

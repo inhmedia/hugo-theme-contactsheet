@@ -1,0 +1,12 @@
+# Theme metadata for themes.gohugo.io.
+name = "Contactsheet"
+license = "MIT"
+description = "A photography portfolio that shows each series as a strip of film, with the chosen frames circled in red and any frame enlarged at the top of the page."
+homepage = "https://pixelraider.com/themes/contactsheet/"
+tags = ["photography", "portfolio", "gallery", "images", "responsive", "accessible", "seo"]
+features = ["contact sheets", "enlarged frame", "arrow keys", "a link to every photo", "originals kept private", "image license data", "RSS", "sitemap", "llms.txt", "JSON-LD", "Open Graph", "responsive images"]
+min_version = "0.147.6"
+
+[author]
+  name = "PixelRaider"
+  homepage = "https://pixelraider.com/"

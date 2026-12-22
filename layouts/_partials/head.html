@@ -1,0 +1,22 @@
+{{- /* Everything in <head>. */ -}}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+{{- /* The enlarged photo, so the browser fetches it first. */ -}}
+{{- with $view.first }}
+<link rel="preload" as="image" type="image/webp" href="{{ .large.src }}" {{ printf "imagesrcset=%q" .large.srcset | safeHTMLAttr }} {{ printf "imagesizes=%q" (partial "shapes/stage-sizes.html" (dict "photo" .large "tall" $view.tall)) | safeHTMLAttr }} fetchpriority="high" />
+{{- end }}
+{{- /* The font of the text, unless the site has its own assets/css/fonts.css. */ -}}
+{{- $font := "fonts/host-grotesk-latin-wght-normal.woff2" -}}
+{{- if in (resources.Get "css/fonts.css").Content $font }}
+<link rel="preload" href="{{ $font | relURL }}" as="font" type="font/woff2" crossorigin />
+{{- end }}
+{{ partial "seo.html" (dict "page" . "view" $view) }}
+<link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml" />
+<link rel="sitemap" href="{{ "sitemap.xml" | relURL }}" />
+{{ hugo.Generator }}
+{{- $sheets := slice -}}
+{{- range slice "fonts" "tokens" "global" "components" "hugo" }}{{ $sheets = $sheets | append (resources.Get (printf "css/%s.css" .)) }}{{ end -}}
+{{- with $sheets | resources.Concat "css/contactsheet.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ .RelPermalink }}" />
+{{- end }}

@@ -1,0 +1,25 @@
+{{- /* A standalone page: Prints, About, Contact, Licensing and your own. */ -}}
+{{ define "main" }}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+<div class="view view--text">
+  {{ partial "who.html" (dict "page" . "heading" $view.heading "text" $view.description) }}
+  <div class="page" id="text">
+    {{- with $view.image }}
+    <figure class="plate">
+      {{ partial "plate.html" (dict "large" (partial "photos/large.html" .) "alt" .alt "sizes" "(min-width: 64rem) 67vw, 94vw" "first" true) }}
+      {{- with .caption }}
+      <figcaption>{{ . }}</figcaption>
+      {{- end }}
+    </figure>
+    {{- end }}
+    {{- with $view.photos }}
+    <section class="finals" aria-labelledby="finals">
+      <h2 id="finals">Finals</h2>
+      {{ partial "film.html" (dict "photos" . "names" true) }}
+    </section>
+    {{- end }}
+    <div class="prose">{{ .Content }}</div>
+    {{- if $view.contact }}{{ partial "reach.html" . }}{{ end }}
+  </div>
+</div>
+{{ end }}

@@ -1,0 +1,353 @@
+{{- /* Stops the build when it publishes a photo as it came from the camera. Phones
+and cameras write the place and a serial number into a photo. These are the ways
+a file gets into the built site, and how each is checked:
+- render hooks other than the theme's, which would publish the photos a page
+  shows or links to: every page is tried, and every hook file is read;
+- the files beside a page whose files Hugo publishes, listed or not, found by
+  their names and by their first bytes;
+- the folders Hugo publishes as they are (photos/statics.html): each picture in
+  them, and a copy of a photo in content or assets/;
+- the folder Hugo builds into, which keeps what earlier builds put there.
+The theme's own templates publish copies only. Hugo runs this once for each
+language; the parts that don't depend on the language run with the first.
+baseof.html calls it with the home page and the 404 page, and photos/later.html
+with another page when neither has. */ -}}
+{{- hugo.Store.Set (printf "contactsheet checked %s" site.Language.Lang) true -}}
+{{- $rebuild := partialCached "photos/rebuild.html" "rebuild" -}}
+{{- $first := eq site.Language.Lang (index site.Sites 0).Language.Lang -}}
+{{- $stops := 0 -}}
+{{- $open := slice -}}
+
+{{- /* Pictures and links in the text go through the theme's render hooks, which
+never publish an original. Hugo's own hooks, a site's or another theme's would.
+Only the theme's partials write these marks. A hook can be for some sections or
+pages only, so every page is tried. */ -}}
+{{- $missed := dict -}}
+{{- range site.Pages -}}
+  {{- $probe := .RenderString (dict "markup" "goldmark") "![](contactsheet:probe) [probe](contactsheet:probe)" -}}
+  {{- range $kind, $mark := dict "image" "contactsheet-image" "link" "contactsheet-link" -}}
+    {{- if not (in $probe $mark) }}{{ $missed = merge $missed (dict $kind true) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hooks := cond $first (partialCached "photos/hooks.html" "hooks") slice -}}
+{{- range $kind := slice "image" "link" -}}
+  {{- $files := slice -}}
+  {{- range where $hooks "kind" $kind }}{{ $files = $files | append .file }}{{ end -}}
+  {{- $fix := "" -}}
+  {{- if $files -}}
+    {{- $fix = printf "%s %s the place of the theme's. Delete %s, or have %s call partial \"text/%s.html\" as the theme's does." (delimit $files ", " " and ") (cond (eq (len $files) 1) "takes" "take") (cond (eq (len $files) 1) "it" "them") (cond (eq (len $files) 1) "it" "each") $kind -}}
+  {{- else if index $missed $kind -}}
+    {{- $embedded := false -}}
+    {{- range partial "photos/setting.html" (printf "markup.goldmark.renderHooks.%s.useEmbedded" $kind) }}{{ if eq (lower (string .value)) "always" }}{{ $embedded = true }}{{ end }}{{ end -}}
+    {{- /* The theme's hook calls text/image.html or text/link.html, and a copy of either takes its place. */ -}}
+    {{- $copy := index (partialCached "photos/partials.html" "partials") $kind -}}
+    {{- if $embedded -}}
+      {{- $fix = printf "Delete useEmbedded = \"always\" under [markup.goldmark.renderHooks.%s] in the site's settings." $kind -}}
+    {{- else if and $copy (not $copy.theme) -}}
+      {{- $fix = printf "%s takes the place of the theme's text/%s.html and doesn't give the answer the theme checks for. Delete it, or start from a new copy of the theme's and keep its lines for \"contactsheet:probe\"." $copy.file $kind -}}
+    {{- else if and $copy (not $copy.probe) -}}
+      {{- $fix = printf "%s has been changed and doesn't give the answer the theme checks for. Put the theme's own copy back, or keep its lines for \"contactsheet:probe\"." $copy.file -}}
+    {{- else -}}
+      {{- $fix = printf "A render-%s template, or a copy of the theme's text/%s.html, from a module or a theme outside the site's folder takes the place of the theme's. Have the template call partial \"text/%s.html\" as the theme's does, or delete the copy." $kind $kind $kind -}}
+    {{- end -}}
+  {{- end -}}
+  {{- with $fix -}}
+    {{- $stops = add $stops 1 -}}
+    {{- errorf "Contactsheet: pictures or links in the text of a page don't go through the theme, so Hugo would publish the original photos they show or link to. %s %s" . $rebuild -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* The pages that Hugo lists, with whatever is beside them. */ -}}
+{{- range site.Pages -}}
+  {{- if not (partial "photos/kept.html" .) -}}
+    {{- $photos := false -}}
+    {{- $renamed := .Params.resources -}}
+    {{- $folder := path.Dir (partial "text/file.html" .) -}}
+    {{- range .Resources -}}
+      {{- if and (ne .ResourceType "page") (not $photos) -}}
+        {{- if or (partial "photos/kind.html" .Name) (and (or $renamed (eq .ResourceType "image")) (not (partial "photos/public.html" .))) -}}
+          {{- $photos = true -}}
+        {{- else if partial "photos/drawing.html" . -}}
+          {{- /* The page would publish an SVG as it is, so one with the place or the camera in it counts. */ -}}
+          {{- if (partial "photos/bytes.html" (dict "data" .Content "named" "" "svg" true)).verdict }}{{ $photos = true }}{{ end -}}
+        {{- else if not (partial "photos/public.html" .) -}}
+          {{- /* A picture with a name Hugo doesn't know, such as IMG_0001.JPG_original. */ -}}
+          {{- $file := path.Join $folder .Name -}}
+          {{- if (partial "photos/traces.html" $file).picture }}{{ $photos = true }}{{ end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if $photos }}{{ $open = $open | append (dict "folder" $folder "page" .) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* The pages that it doesn't list, found by their photos. The content folder can
+have any name, there can be one for each language, and other folders can be
+mounted as content, so this looks through the site's folder for photos that Hugo
+has as content. They belong to the nearest page above them. A page in a draft
+isn't there, and Hugo doesn't publish its files. */ -}}
+{{- $mounts := partialCached "photos/mounts.html" "content" "content" -}}
+{{- $ours := slice -}}
+{{- $seen := dict -}}
+{{- /* For each folder of content, where it is on disk and where Hugo has it, and the pages found. */ -}}
+{{- $bases := dict -}}
+{{- $found := slice -}}
+{{- /* The folder Hugo builds into has copies of the content's files, and the folders
+it publishes as they are are checked below. */ -}}
+{{- $skip := slice (partialCached "photos/out.html" "out").path -}}
+{{- range partialCached "photos/statics.html" "statics" }}{{ $skip = $skip | append .source }}{{ end -}}
+{{- range partial "photos/files.html" (dict "folder" "." "skip" $skip) -}}
+  {{- $file := . -}}
+  {{- $picture := partial "photos/kind.html" .path -}}
+  {{- if not $picture }}{{ $picture = (partial "photos/traces.html" .path).picture }}{{ end -}}
+  {{- $folder := path.Dir .path -}}
+  {{- $inside := cond $picture (index $seen $folder) "no" -}}
+  {{- if not $inside -}}
+    {{- $inside = "no" -}}
+    {{- /* The folder that is content, as it is on disk and as Hugo has it. */ -}}
+    {{- $disk := "" -}}
+    {{- $content := "" -}}
+    {{- range $mounts -}}
+      {{- if and (not $disk) (hasPrefix $file.path (printf "%s/" .source)) (partial "text/there.html" (path.Join .target (strings.TrimPrefix (printf "%s/" .source) $file.path))) -}}
+        {{- $disk = .source -}}
+        {{- $content = .target -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $disk -}}
+      {{- $parts := split .path "/" -}}
+      {{- range $up, $_ := $parts -}}
+        {{- if and (gt $up 0) (not $disk) (partial "text/there.html" (delimit (after $up $parts) "/")) }}{{ $disk = delimit (first $up $parts) "/" }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with $disk }}{{ $bases = merge $bases (dict $folder (dict "disk" . "content" $content)) }}{{ end -}}
+    {{- if $disk -}}
+      {{- $inside = "yes" -}}
+      {{- $here := cond (eq $folder $disk) "" (strings.TrimPrefix (printf "%s/" $disk) $folder) -}}
+      {{- $verdict := "" -}}
+      {{- $where := "" -}}
+      {{- /* Up the folders on disk, then, above a mounted folder, up the content folders it's mounted in. */ -}}
+      {{- $above := false -}}
+      {{- $owner := false -}}
+      {{- range seq (add (len (split $here "/")) (len (split $content "/")) 2) -}}
+        {{- if not $verdict -}}
+          {{- $path := path.Join "/" $content $here -}}
+          {{- $page := or (site.GetPage $path) (site.GetPage (partial "text/composed.html" $path)) -}}
+          {{- if $page -}}
+            {{- $found = $found | append $page -}}
+            {{- $verdict = cond (partial "photos/kept.html" $page) "kept" "open" -}}
+            {{- /* Hugo finds the page in this language. One for another language can have a build of its own. */ -}}
+            {{- if and (eq $verdict "kept") (not $above) (eq (partial "photos/front.html" (path.Join $disk $here)) "open") }}{{ $verdict = "open" }}{{ end -}}
+          {{- else if not $above -}}
+            {{- /* Hugo has a page for this folder that it can't find by the name on disk, such as one with an accent stored apart from its letter. */ -}}
+            {{- $verdict = partial "photos/front.html" (path.Join $disk $here) -}}
+          {{- end -}}
+          {{- if $verdict -}}
+            {{- $where = path.Join $disk $here -}}
+            {{- $owner = $page -}}
+          {{- else if $here -}}
+            {{- $here = cond (eq (path.Dir $here) ".") "" (path.Dir $here) -}}
+          {{- else if $content -}}
+            {{- $above = true -}}
+            {{- $content = cond (eq (path.Dir $content) ".") "" (path.Dir $content) -}}
+          {{- else -}}
+            {{- $verdict = "kept" -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if eq $verdict "open" }}{{ $open = $open | append (dict "folder" $where "page" $owner) }}{{ end -}}
+      {{- /* Hugo publishes a photo of a page beside the page's own address, under the name of its file. */ -}}
+      {{- with $owner }}{{ with .RelPermalink }}{{ $bases = merge $bases (dict $folder (merge (index $bases $folder) (dict "where" $where "from" (partial "photos/address.html" (dict "url" (cond (hasSuffix . "/") . (path.Dir .)) "from" "/"))))) }}{{ end }}{{ end -}}
+    {{- end -}}
+    {{- if $picture }}{{ $seen = merge $seen (dict $folder $inside) }}{{ end -}}
+  {{- end -}}
+  {{- if and $picture (eq $inside "yes") -}}
+    {{- with index $bases $folder -}}
+      {{- $address := path.Join "/" .content (strings.TrimPrefix (printf "%s/" .disk) $file.path) -}}
+      {{- with .from }}{{ $address = path.Join "/" . (strings.TrimPrefix (printf "%s/" (index $bases $folder).where) $file.path) }}{{ end -}}
+      {{- $file = merge $file (dict "address" $address) -}}
+    {{- end -}}
+    {{- $ours = $ours | append $file -}}
+  {{- end -}}
+{{- end -}}
+{{- $named := dict -}}
+{{- range $open -}}
+  {{- if not (index $named .folder) -}}
+    {{- $named = merge $named (dict .folder true) -}}
+    {{- $stops = add $stops 1 -}}
+    {{- errorf "Contactsheet: the photos in %s/ are published as they are, with anything a camera wrote into them. %s %s" .folder (partial "photos/why.html" .) $rebuild -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* A shortcode or HTML of the site's own can print the address of an original,
+and Hugo publishes a photo as it is when a template asks for its address. So the
+tags in the text of each page, listed or found above, are searched for the
+addresses of the photos beside pages and in assets/, written in any of the ways
+Hugo or a person writes an address (see photos/address.html). Alt and title text
+aren't addresses. A file in a folder Hugo publishes as it is can have the same
+address, and is checked below. */ -}}
+{{- $ours = $ours | append (partialCached "photos/assets.html" "assets") -}}
+{{- $originals := dict -}}
+{{- /* The pages found above that Hugo doesn't list, each once. They are few. */ -}}
+{{- $hidden := slice -}}
+{{- $once := dict -}}
+{{- range $found -}}
+  {{- if and (not (index $once .Path)) (not (where site.Pages "Path" .Path)) -}}
+    {{- $once = merge $once (dict .Path true) -}}
+    {{- $hidden = $hidden | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- range $ours }}{{ $path := .path }}{{ with .address }}{{ $originals = merge $originals (dict (partial "text/composed.html" .) $path) }}{{ end }}{{ end -}}
+{{- /* Names that end like those photos/kind.html knows. */ -}}
+{{- $ending := `(?i)\.(?:jpe?g|png|webp|avif|hei[cf]|hif|tiff?|gif|jfif|jpe|bmp|jxl|jp2|psd|thm|mpo|3fr|ari|arw|bay|cap|cr2|cr3|crw|dcr|dcs|dng|drf|eip|erf|fff|gpr|iiq|k25|kdc|mdc|mef|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|r3d|raf|raw|rw2|rwl|rwz|sr2|srf|srw|x3f)\b` -}}
+{{- if $originals -}}
+  {{- $hits := dict -}}
+  {{- range $list := slice site.Pages $hidden -}}
+    {{- range $page := $list -}}
+      {{- $text := "" -}}
+      {{- with $page.RelPermalink }}{{ with try $page.Content }}{{ if not .Err }}{{ $text = string .Value }}{{ end }}{{ end }}{{ end -}}
+      {{- /* Most pages have no name of a picture in their text at all. */ -}}
+      {{- if findRE $ending $text 1 -}}
+        {{- $url := $page.RelPermalink -}}
+        {{- $from := partial "photos/address.html" (dict "url" (cond (hasSuffix $url "/") $url (path.Dir $url)) "from" "/") -}}
+        {{- $file := partial "text/file.html" $page -}}
+        {{- $tags := replaceRE `(?i)\s(?:alt|title|aria-label)\s*=\s*(?:"[^"]*"|'[^']*')` "" (delimit (findRE `<[a-zA-Z][^>]*>` $text) " ") -}}
+        {{- /* Addresses that end like those names. */ -}}
+        {{- range findRE (printf `[^\s"'<>()\x60\\=]*%s` $ending) $tags -}}
+          {{- $key := partial "photos/address.html" (dict "url" . "from" $from) -}}
+          {{- if and (index $originals $key) (not (partial "text/static.html" $key)) -}}
+            {{- $hits = merge $hits (dict $key ((index $hits $key | default slice) | append $file | uniq)) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $key, $files := $hits -}}
+    {{- $stops = add $stops 1 -}}
+    {{- $one := eq (len $files) 1 -}}
+    {{- errorf "Contactsheet: %s %s the address of %s in %s text, from a shortcode or HTML of the site's own. When a shortcode or template asks Hugo for that address, Hugo publishes the photo as it is, with anything a camera wrote into it, and an address typed in by hand leads nowhere. Show the photo with ![alt text](photo.jpg) or the theme's figure shortcode, which publish smaller copies. %s" (delimit $files ", " " and ") (cond $one "has" "have") (index $originals $key) (cond $one "its" "their") $rebuild -}}
+  {{- end -}}
+{{- end -}}
+
+{{- if $first -}}
+  {{- /* A folder outside the site's own that the settings publish as it is can't be
+  read, so the build stops for the folder itself, before Hugo copies it. Hugo copies
+  static files while it builds the pages, so the folder it builds into can't tell. */ -}}
+  {{- $named := slice -}}
+  {{- range partialCached "photos/outside.html" "outside" -}}
+    {{- $folder := .source -}}
+    {{- if not (in $named $folder) -}}
+    {{- $named = $named | append $folder -}}
+    {{- $stops = add $stops 1 -}}
+    {{- with .module -}}
+      {{- /* Hugo 0.147.6 lets a theme or module mount a folder from outside its own. */ -}}
+      {{- errorf "Contactsheet: Hugo publishes the files in %s as they are, and the theme can't look in %s, which is outside the site's folder. A mount for %s puts the folder in static/. Move the folder into %s and change the mount to match: the theme checks each file there and says what to do. %s" $folder $folder . . $rebuild -}}
+    {{- else -}}
+      {{- errorf "Contactsheet: Hugo publishes the files in %s as they are, and the theme can't look in %s, which is outside the site's folder. Move the folder into the site's folder, where the theme checks each file and says what to do. %s" .source .source $rebuild -}}
+    {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* The folders Hugo publishes as they are. */ -}}
+  {{- $published := slice -}}
+  {{- range $root := partialCached "photos/statics.html" "statics" -}}
+    {{- range $copy := partial "photos/files.html" (dict "folder" $root.source) -}}
+      {{- $published = $published | append (path.Join $root.target (strings.TrimPrefix (printf "%s/" $root.source) $copy.path)) -}}
+      {{- $same := false -}}
+      {{- range where $ours "size" $copy.size -}}
+        {{- if and (not $same) (eq (readFile .path) (readFile $copy.path)) -}}
+          {{- $same = true -}}
+          {{- $stops = add $stops 1 -}}
+          {{- errorf "Contactsheet: %s is the same file as %s, so the original is published with anything a camera wrote into it. Put a smaller copy without the place and the camera in its place. %s" $copy.path .path $rebuild -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not $same -}}
+        {{- $traces := partial "photos/traces.html" $copy.path -}}
+        {{- $what := printf "Hugo publishes %s/ as it is" $root.source -}}
+        {{- if eq $traces.verdict "found" -}}
+          {{- $stops = add $stops 1 -}}
+          {{- if $traces.sidecar -}}
+            {{- errorf "Contactsheet: %s says where its photo was taken or which camera took it, and %s. It's an XMP sidecar, which the site doesn't use, so delete it. %s" $copy.path $what $rebuild -}}
+          {{- else if eq $traces.svg "photo" -}}
+            {{- errorf "Contactsheet: %s holds a photo that says where it was taken or which camera took it, and %s. Put a copy of the photo without the place and the camera in the SVG instead. %s" $copy.path $what $rebuild -}}
+          {{- else if eq $traces.svg "metadata" -}}
+            {{- errorf "Contactsheet: %s has metadata that says where it was taken or which camera took it, and %s. Save it again without the metadata. %s" $copy.path $what $rebuild -}}
+          {{- else -}}
+            {{- $move := cond (eq (partial "photos/kind.html" $copy.path) "photo") " A photo that a page shows can go beside the page or in assets/ instead, where the theme makes copies without them." "" -}}
+            {{- errorf "Contactsheet: %s says where it was taken or which camera took it, and %s. Put a copy without the place and the camera in its place.%s %s" $copy.path $what $move $rebuild -}}
+          {{- end -}}
+        {{- else if eq $traces.verdict "raw" -}}
+          {{- $stops = add $stops 1 -}}
+          {{- errorf "Contactsheet: %s is a raw camera file, which says which camera took it, and %s. Put a JPEG copy without the place and the camera in its place. %s" $copy.path $what $rebuild -}}
+        {{- else if eq $traces.verdict "unknown" -}}
+          {{- $stops = add $stops 1 -}}
+          {{- if eq $traces.svg "compressed" -}}
+            {{- errorf "Contactsheet: %s is a compressed SVG, which the theme can't look inside for the place or the camera, and %s. Save it as a plain SVG, which the theme can read. %s" $copy.path $what $rebuild -}}
+          {{- else if eq $traces.svg "photo" -}}
+            {{- errorf "Contactsheet: %s holds a photo %s, so the theme can't check the photo for where it was taken or which camera took it, and %s. Save the photo again without metadata, or as a JPEG, which the theme can read, and put that in the SVG instead. %s" $copy.path $traces.what $what $rebuild -}}
+          {{- else -}}
+            {{- errorf "Contactsheet: %s has %s, so the theme can't check it for where it was taken or which camera took it. %s. Save it again without metadata, or save it as a JPEG, which the theme can read. %s" $copy.path $traces.what $what $rebuild -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+
+  {{- /* Hugo adds to the folder it builds into and never empties it, so a photo an
+  earlier build published stays there. When nothing else stops the build, a photo
+  there that no folder above puts there is one of those, or one that a template of
+  the site's own published, such as Hugo's opengraph.html, which publishes a photo
+  named feature, cover or thumbnail. With a theme or module outside the site's
+  folder whose own settings can mount folders, it can be one of its files too, and
+  the stop names it. */ -}}
+  {{- $out := partialCached "photos/out.html" "out" -}}
+  {{- if and (eq $stops 0) (not (findRE `^(/|\.\.|[a-zA-Z]:)` $out.path 1)) -}}
+    {{- $delete := cond (ne $out.set "") $rebuild (printf "Then delete %s/ and build again." $out.path) -}}
+    {{- /* The themes and modules that can have put any file there. */ -}}
+    {{- $unread := slice -}}
+    {{- range partialCached "photos/deps.html" "deps" }}{{ if and .any (not (in $unread .name)) }}{{ $unread = $unread | append .name }}{{ end }}{{ end -}}
+    {{- range partial "photos/files.html" (dict "folder" $out.path "git" false) -}}
+      {{- $at := strings.TrimPrefix (printf "%s/" $out.path) .path -}}
+      {{- /* Hugo names the copies it makes with _hu and a hash, and writes nothing
+      about the camera into them. A site with many photos has thousands. */ -}}
+      {{- $theirs := or (in $published $at) (findRE `_hu_?[0-9a-f]{16}` (path.Base .path) 1) -}}
+      {{- if not $theirs -}}
+        {{- /* A theme or module whose folder is outside the site's folder, such as one
+        Hugo downloads, isn't checked, as the README says. Its folder can't be listed,
+        but a template can find a file in it by its path from that folder. */ -}}
+        {{- range partialCached "photos/deps.html" "deps" -}}
+          {{- range .static -}}
+            {{- if and (not $theirs) (not .inside) (or (not .target) (hasPrefix $at (printf "%s/" .target))) -}}
+              {{- $theirs = not (try (os.Stat (path.Join .source (strings.TrimPrefix (printf "%s/" .target) $at)))).Err -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not $theirs -}}
+        {{- $file := .path -}}
+        {{- $traces := partial "photos/traces.html" $file -}}
+        {{- $why := printf "An earlier build left it there, or a template of the site's own published it. %s" $delete -}}
+        {{- /* A module outside the site's folder can have mounts of its own that put
+        the file there on every build, so deleting the folder doesn't help. */ -}}
+        {{- with $unread -}}
+          {{- $one := eq (len .) 1 -}}
+          {{- $fix := "put a copy without the place and the camera in its place there" -}}
+          {{- if eq $traces.verdict "raw" }}{{ $fix = "put a JPEG copy without the place and the camera in its place there" -}}
+          {{- else if eq $traces.svg "compressed" }}{{ $fix = "save it there as a plain SVG" -}}
+          {{- else if and (eq $traces.verdict "unknown") (eq $traces.svg "photo") }}{{ $fix = "save the photo in the module's SVG again without metadata" -}}
+          {{- else if eq $traces.verdict "unknown" }}{{ $fix = "save it there again without metadata" }}{{ end -}}
+          {{- $why = printf "An earlier build, a template of the site's own, or a mount of %s %s put it there: the theme can't read the folders of %s. Delete %s/ and build again. If the file is back, %s or a template of the site's own puts it there. If it's %s, %s, or put %s in the site's folder, where the theme checks each file and says what to do." (cond $one "the module" "one of the modules") (delimit . ", " " or ") (cond $one "that module" "those modules") $out.path (cond $one "that module" "one of those modules") (cond $one "the module's" "a module's") $fix (cond $one "the module" "the modules") -}}
+        {{- end -}}
+        {{- if eq $traces.verdict "found" -}}
+          {{- errorf "Contactsheet: %s says where it was taken or which camera took it. %s" $file $why -}}
+        {{- else if eq $traces.verdict "raw" -}}
+          {{- errorf "Contactsheet: %s is a raw camera file, which says which camera took it. %s" $file $why -}}
+        {{- else if eq $traces.svg "compressed" -}}
+          {{- errorf "Contactsheet: %s is a compressed SVG, which the theme can't look inside. %s" $file $why -}}
+        {{- else if and (eq $traces.verdict "unknown") (eq $traces.svg "photo") -}}
+          {{- errorf "Contactsheet: %s holds a photo %s, so the theme can't check the photo. %s" $file $traces.what $why -}}
+        {{- else if eq $traces.verdict "unknown" -}}
+          {{- errorf "Contactsheet: %s has %s, which the theme can't read. %s" $file $traces.what $why -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

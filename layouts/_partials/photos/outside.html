@@ -1,0 +1,50 @@
+{{- /* The folders outside the site's own that Hugo publishes as they are, as
+{ source, target, module } (see photos/statics.html): folders that staticDir
+names, or the settings mount as static, with a path that starts with "/" or ".."
+and isn't in the site's folder; and those that a theme or module in the site's
+folder mounts from outside it, with module its folder (see photos/deps.html). A
+template can't read them, so photos/private.html stops the build for each,
+whatever is in it.
+
+  partialCached "photos/outside.html" "outside" */ -}}
+{{- $outside := `^(/|\.\.|[a-zA-Z]:)` -}}
+{{- $project := printf "%s/" (strings.TrimRight "/" (replace hugo.WorkingDir "\\" "/")) -}}
+{{- $mounted := slice -}}
+{{- range partial "photos/setting.html" "module.mounts" -}}
+  {{- if reflect.IsSlice .value -}}
+    {{- range .value -}}
+      {{- if reflect.IsMap . -}}
+        {{- $mount := dict -}}
+        {{- range $name, $value := . }}{{ $mount = merge $mount (dict (lower $name) $value) }}{{ end -}}
+        {{- $target := strings.Trim (replace (string ($mount.target | default "")) "\\" "/") "/" -}}
+        {{- if or (eq $target "static") (hasPrefix $target "static/") -}}
+          {{- $mounted = $mounted | append (dict "source" (replace (string ($mount.source | default "")) "\\" "/") "target" (strings.TrimPrefix "/" (strings.TrimPrefix "static" $target))) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $out := slice -}}
+{{- if $mounted -}}
+  {{- range $mounted }}{{ if and (findRE $outside .source 1) (not (hasPrefix .source $project)) }}{{ $out = $out | append . }}{{ end }}{{ end -}}
+{{- else -}}
+  {{- $dirs := slice -}}
+  {{- range partial "photos/setting.html" "staticDir" }}{{ $dirs = cond (reflect.IsSlice .value) .value (slice .value) }}{{ end -}}
+  {{- $names := slice "staticdir" -}}
+  {{- range seq 0 10 }}{{ $names = $names | append (printf "staticdir%d" .) }}{{ end -}}
+  {{- range seq 0 10 -}}
+    {{- range partial "photos/setting.html" (printf "staticDir%d" .) }}{{ $dirs = $dirs | append (cond (reflect.IsSlice .value) .value (slice .value)) }}{{ end -}}
+  {{- end -}}
+  {{- range partial "photos/setting.html" "languages" -}}
+    {{- range $lang, $settings := .value }}{{ if reflect.IsMap $settings }}{{ range $name, $value := $settings }}{{ if in $names (lower $name) }}{{ $dirs = $dirs | append (cond (reflect.IsSlice $value) $value (slice $value)) }}{{ end }}{{ end }}{{ end }}{{ end -}}
+  {{- end -}}
+  {{- range $dirs -}}
+    {{- $dir := strings.TrimSuffix "/" (replace (string .) "\\" "/") -}}
+    {{- if and (findRE $outside $dir 1) (not (hasPrefix $dir $project)) }}{{ $out = $out | append (dict "source" $dir "target" "") }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- range partialCached "photos/deps.html" "deps" -}}
+  {{- $module := .folder -}}
+  {{- range .static }}{{ if .outside }}{{ $out = $out | append (dict "source" .folder "target" .target "module" $module) }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return uniq $out -}}

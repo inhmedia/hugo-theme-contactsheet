@@ -1,0 +1,4 @@
+# Hugo's output and its cache of resized photos
+public/
+resources/
+.hugo_build.lock

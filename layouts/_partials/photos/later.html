@@ -1,0 +1,12 @@
+{{- /* Called at the end of each page and of each file the theme writes: runs the
+checks when nothing has run them yet for this language, as on a site whose own
+templates take the place of the theme's home page and 404 page. photos/private.html
+notes in hugo.Store that it ran, when it starts, so on other sites this costs one
+look. hugo server and hugo --watch keep hugo.Store between builds, so there this
+runs the checks with the first build only.
+
+  partial "photos/later.html" . */ -}}
+{{- if not (hugo.Store.Get (printf "contactsheet checked %s" site.Language.Lang)) -}}
+  {{- partialCached "photos/private.html" . site.Language.Lang -}}
+  {{- partialCached "series/strays.html" . site.Language.Lang -}}
+{{- end -}}

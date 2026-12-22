@@ -1,0 +1,27 @@
+{{- /* The left column of every page: the name, what this page is, and the menu.
+Without a heading, as on the home page, the name is the H1.
+
+  partial "who.html" (dict "page" . "heading" "Arcade" "meta" "2026, roll 412" "text" "…") */ -}}
+{{- $site := partialCached "settings.html" .page -}}
+{{- $here := .page.RelPermalink -}}
+<header class="who{{ if .heading }} who--inner{{ end }}">
+  {{- if .heading }}
+  <p class="who__name"><a href="{{ site.Home.RelPermalink }}">{{ $site.title }}</a></p>
+  <h1 style="--letters: {{ partial "shapes/letters.html" .heading }}">{{ .heading }}</h1>
+  {{- with .meta }}
+  <p class="who__meta num">{{ . }}</p>
+  {{- end }}
+  {{- else }}
+  <h1 style="--letters: {{ partial "shapes/letters.html" $site.title }}"><a href="{{ site.Home.RelPermalink }}">{{ $site.title }}</a></h1>
+  {{- end }}
+  {{- with .text }}
+  <p>{{ . }}</p>
+  {{- end }}
+  {{- with $site.nav }}
+  <nav aria-label="Main">
+    {{- range . }}
+    <a href="{{ .href }}"{{ if eq (string .href) $here }} aria-current="page"{{ end }}>{{ .label }}</a>
+    {{- end }}
+  </nav>
+  {{- end }}
+</header>

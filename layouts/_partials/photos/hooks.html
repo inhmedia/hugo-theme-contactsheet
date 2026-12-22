@@ -1,0 +1,27 @@
+{{- /* The render hooks for pictures and links that don't call the theme's
+partials, as { file, kind }: render-image and render-link templates in any
+_markup folder of the templates Hugo uses (see photos/layouts.html), for any
+section, language or output format. Hugo would use one of them in place of the
+theme's. A file is left out when a layer before it has one at the same place,
+which Hugo uses instead.
+
+  partialCached "photos/hooks.html" "hooks" */ -}}
+{{- $out := slice -}}
+{{- $taken := slice -}}
+{{- range $layer := partialCached "photos/layouts.html" "layouts" -}}
+  {{- $here := slice -}}
+  {{- range $root := $layer.roots -}}
+    {{- range $file := partial "photos/files.html" (dict "folder" $root.source) -}}
+      {{- $inner := path.Join $root.target (strings.TrimPrefix (printf "%s/" $root.source) $file.path) -}}
+      {{- with findRESubmatch `(?:^|/)_markup/render-(image|link)\b[^/]*$` $inner 1 -}}
+        {{- $kind := index . 0 1 -}}
+        {{- $here = $here | append $inner -}}
+        {{- $text := "" -}}
+        {{- with try (readFile $file.path) }}{{ with .Value }}{{ $text = . }}{{ end }}{{ end -}}
+        {{- if and (not (in $taken $inner)) (not (strings.Contains $text (printf "\"text/%s.html\"" $kind))) }}{{ $out = $out | append (dict "file" $file.path "kind" $kind) }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $taken = $taken | append $here -}}
+{{- end -}}
+{{- return $out -}}

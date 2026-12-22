@@ -1,0 +1,25 @@
+{{- /* The checks run once for each language, from its home page and its 404 page.
+Hugo builds the two first, at the same time, so the second to ask waits for the
+answer of the first. At the end of each page, photos/later.html runs them if
+nothing has, as on a site whose own templates take the place of both. Hugo keeps
+about a thousand cached partials and drops the one used least recently, so a
+check that every page asked for ran again on a large site. */ -}}
+{{- if or .IsHome (eq .Kind "404") -}}
+  {{- partialCached "photos/private.html" . site.Language.Lang -}}
+  {{- partialCached "series/strays.html" . site.Language.Lang -}}
+{{- end -}}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+<!doctype html>
+<html lang="{{ (partialCached "settings.html" .).locale }}">
+  <head>
+    {{ partial "head.html" . }}
+  </head>
+  <body>
+    <a class="skip" href="#{{ $view.skip.to }}">{{ $view.skip.label }}</a>
+    <main>
+      {{ block "main" . }}{{ end }}
+    </main>
+    {{ partial "footer.html" . }}
+  </body>
+</html>
+{{ partial "photos/later.html" . -}}

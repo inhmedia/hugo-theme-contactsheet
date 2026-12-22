@@ -1,0 +1,114 @@
+{{- /* The themes and modules Hugo uses, in the order it uses them, from hugo.Deps,
+which also has those given with --theme on the command line or in HUGO_THEME.
+Each is a map of:
+  path    the module's path, as hugo.Deps gives it
+  folder  its folder from the site's folder: in the themes folder, in _vendor/
+          for a vendored one, or the folder module.replacements gives it; ""
+          when that isn't known, as for one Hugo downloads into its cache, or a
+          theme in a themes folder given on the command line
+  inside  whether that folder is in the site's folder, where a template can list
+          its files
+  name    the path the settings import it with, or else its path
+  any     whether its folder isn't in the site's folder and its own settings
+          can give it mounts, which the theme can't read, so a file anywhere
+          in public/ can be its; never for this theme, whose settings mount
+          nothing
+  static  the folders whose files Hugo puts on the site as they are, as
+          { source, target, folder, inside, outside }: source as the settings
+          give it, from the module's folder; target from the root of the site
+          (see photos/statics.html); folder from the site's folder, "" when not
+          known; whether that folder is in the site's folder; and whether it
+          isn't, though the module's is. They are the static mounts that the
+          import of the module gives, or else those its own settings give, or
+          else static/. Hugo does it this way on 0.147.6 and 0.152.2: a module
+          with mounts of its own gets none of the folders it would mount by
+          default, so one that mounts only its layouts publishes no static/
+          folder. The settings of a module outside the site's folder can't be
+          read, so it gets the import's mounts or static/. Hugo 0.152.2 stops
+          for a mount from outside the module's folder. Hugo 0.147.6 takes a
+          source that starts with ../ from the module's folder, which can be
+          outside it, and passes over one that is a full path, which is left
+          out here.
+
+  partialCached "photos/deps.html" "deps" */ -}}
+{{- $themes := "themes" -}}
+{{- range partial "photos/setting.html" "themesDir" }}{{ with .value }}{{ $themes = string . }}{{ end }}{{ end -}}
+{{- with os.Getenv "HUGO_THEMESDIR" }}{{ $themes = . }}{{ end -}}
+{{- /* module.replacements gives "path -> folder" pairs, in a list or apart by commas. */ -}}
+{{- $pairs := slice -}}
+{{- range partial "photos/setting.html" "module.replacements" }}{{ $pairs = cond (reflect.IsSlice .value) .value (split (string .value) ",") }}{{ end -}}
+{{- with os.Getenv "HUGO_MODULE_REPLACEMENTS" }}{{ $pairs = split . "," }}{{ end -}}
+{{- $replaced := dict -}}
+{{- range $pairs -}}
+  {{- $pair := split (string .) "->" -}}
+  {{- if eq (len $pair) 2 }}{{ $replaced = merge $replaced (dict (strings.TrimSpace (index $pair 0)) (strings.TrimSpace (index $pair 1))) }}{{ end -}}
+{{- end -}}
+{{- $project := printf "%s/" (strings.TrimRight "/" (replace hugo.WorkingDir "\\" "/")) -}}
+{{- $far := `^(/|\.\.(/|$)|[a-zA-Z]:)` -}}
+{{- $yes := slice true "true" -}}
+{{- /* The name of this theme's folder, from the path of this file, without a module's @version. */ -}}
+{{- $self := path.Base (replaceRE `@[^/]*$` "" (path.Dir (path.Dir (path.Dir (path.Dir (replace templates.Current.Filename "\\" "/")))))) -}}
+{{- /* Each module's folder, first, since the settings of the one that imports a module give its mounts. */ -}}
+{{- $found := slice -}}
+{{- $folders := dict "project" "." -}}
+{{- range hugo.Deps -}}
+  {{- if ne .Path "project" -}}
+    {{- $path := replace .Path "\\" "/" -}}
+    {{- $folder := path.Join "_vendor" $path -}}
+    {{- if not .Vendor }}{{ $folder = cond (findRE `^(/|[a-zA-Z]:)` $path 1) $path (path.Join $themes $path) }}{{ end -}}
+    {{- if hasPrefix $folder $project }}{{ $folder = strings.TrimPrefix $project $folder }}{{ end -}}
+    {{- $inside := and (not (findRE $far $folder 1)) (not (try (os.ReadDir $folder)).Err) -}}
+    {{- /* One that isn't where the settings put it is in Hugo's cache, or in a themes folder given on the command line. */ -}}
+    {{- if not (or $inside (findRE $far $folder 1)) }}{{ $folder = "" }}{{ end -}}
+    {{- $owner := "project" }}{{ with .Owner }}{{ $owner = .Path }}{{ end -}}
+    {{- $found = $found | append (dict "path" .Path "folder" $folder "inside" $inside "owner" $owner) -}}
+    {{- if $inside }}{{ $folders = merge $folders (dict .Path $folder) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $out := slice -}}
+{{- range $dep := $found -}}
+  {{- /* The import that brought it in, from the settings of the site or the module that imports it. */ -}}
+  {{- $import := dict -}}
+  {{- with index $folders $dep.owner -}}
+    {{- range partial "photos/setting.html" (dict "key" "module.imports" "folder" .) -}}
+      {{- range cond (reflect.IsSlice .value) .value slice -}}
+        {{- if reflect.IsMap . -}}
+          {{- $entry := dict -}}
+          {{- range $name, $value := . }}{{ $entry = merge $entry (dict (lower $name) $value) }}{{ end -}}
+          {{- with $entry.path }}{{ if eq (index $replaced (string .) | default (string .)) $dep.path }}{{ $import = $entry }}{{ end }}{{ end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $mounts := slice -}}
+  {{- if not (in $yes $import.nomounts) -}}
+    {{- with $import.mounts }}{{ if reflect.IsSlice . }}{{ $mounts = . }}{{ end }}{{ end -}}
+    {{- if and (not $mounts) $dep.inside (not (in $yes $import.ignoreconfig)) -}}
+      {{- /* The last settings file that lists them wins, as config/_default/module.toml does over hugo.toml. */ -}}
+      {{- range partial "photos/setting.html" (dict "key" "module.mounts" "folder" $dep.folder) }}{{ if reflect.IsSlice .value }}{{ $mounts = .value }}{{ end }}{{ end -}}
+    {{- end -}}
+    {{- if not $mounts }}{{ $mounts = slice (dict "source" "static" "target" "static") }}{{ end -}}
+  {{- end -}}
+  {{- /* A module outside the site's folder whose own settings can give it mounts,
+  which the theme can't read. This theme isn't one: its settings mount nothing, and its
+  folder has the name of the one this file is in. */ -}}
+  {{- $given := false }}{{ with $import.mounts }}{{ $given = reflect.IsSlice . }}{{ end -}}
+  {{- $any := and (not $dep.inside) (not (in $yes $import.nomounts)) (not $given) (not (in $yes $import.ignoreconfig)) (ne (path.Base (replaceRE `@[^/]*$` "" (replace $dep.path "\\" "/"))) $self) -}}
+  {{- $static := slice -}}
+  {{- range $mounts -}}
+    {{- if reflect.IsMap . -}}
+      {{- $mount := dict -}}
+      {{- range $name, $value := . }}{{ $mount = merge $mount (dict (lower $name) $value) }}{{ end -}}
+      {{- $target := strings.Trim (replace (string ($mount.target | default "")) "\\" "/") "/" -}}
+      {{- $source := strings.TrimSuffix "/" (strings.TrimPrefix "./" (replace (string ($mount.source | default "")) "\\" "/")) -}}
+      {{- if and $source (or (eq $target "static") (hasPrefix $target "static/")) (not (findRE `^(/|[a-zA-Z]:)` $source 1)) -}}
+        {{- $at := "" -}}
+        {{- with $dep.folder }}{{ $at = path.Join . $source }}{{ end -}}
+        {{- $inside := and $dep.inside (not (findRE $far $at 1)) -}}
+        {{- $static = $static | append (dict "source" $source "target" (strings.TrimPrefix "/" (strings.TrimPrefix "static" $target)) "folder" $at "inside" $inside "outside" (and $dep.inside (not $inside))) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $out = $out | append (dict "path" $dep.path "folder" $dep.folder "inside" $dep.inside "name" (string ($import.path | default $dep.path)) "any" $any "static" $static) -}}
+{{- end -}}
+{{- return $out -}}

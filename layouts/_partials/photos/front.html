@@ -1,0 +1,22 @@
+{{- /* Whether Hugo keeps the files beside a page private, read from the front
+matter of the page's own files, for a page that site.GetPage can't find: "kept",
+"open", "skip" for a draft that isn't built, or "" when the folder has no page
+file or the page has no "build" or "_build" of its own, so the page above
+decides. A folder can have a file for each language, such as index.en.md and
+index.es.md, and each is a page: one that opens the folder decides, then one
+that leaves it to the page above. Front matter that can't be read counts as
+"open".
+
+  partial "photos/front.html" "content/Fête" */ -}}
+{{- $folder := . -}}
+{{- $verdicts := slice -}}
+{{- with try (os.ReadDir $folder) -}}
+  {{- range .Value -}}
+    {{- if and (not .IsDir) (findRE `^_?index(\.[\w-]+)?\.(md|markdown|mdown|mkd|mkdn|html?|org|adoc|asciidoc|ad|pandoc|pdc|rst)$` .Name 1) -}}
+      {{- $verdicts = $verdicts | append (partial "photos/page-file.html" (printf "%s/%s" $folder .Name) | default "none") -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $out := "" -}}
+{{- range slice "open" "none" "kept" "skip" }}{{ if and (not $out) (in $verdicts .) }}{{ $out = . }}{{ end }}{{ end -}}
+{{- return (cond (eq $out "none") "" $out) -}}

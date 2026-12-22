@@ -1,0 +1,6 @@
+{{- /* Whether a file is there. Hugo's own fileExists stops the build when part of
+the path is a file, as in "prices.pdf/index.md".
+
+  partial "text/there.html" "static/prices.pdf" */ -}}
+{{- $found := try (fileExists .) -}}
+{{- return and (not $found.Err) $found.Value -}}

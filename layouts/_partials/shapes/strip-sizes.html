@@ -1,0 +1,9 @@
+{{- /* `sizes` for a photo on a strip: three across, then six, then six beside
+the series name.
+
+  partial "shapes/strip-sizes.html" $photo */ -}}
+{{- $part := dict "photo" . "frame" 1.5 -}}
+{{- return printf "(min-width: 64rem) calc((100vw - 5rem) * %s), (min-width: 48rem) %svw, %svw"
+  (partial "shapes/share.html" (merge $part (dict "by" (div 1.0 6))))
+  (partial "shapes/share.html" (merge $part (dict "by" 16)))
+  (partial "shapes/share.html" (merge $part (dict "by" 32))) -}}

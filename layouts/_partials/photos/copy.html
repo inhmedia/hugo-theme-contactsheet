@@ -1,0 +1,15 @@
+{{- /* One copy of a photo: upright, and without anything the camera wrote into
+the file. `how` is what images.Process takes. More filters can follow. False, and
+an error that names the file, when the photo is damaged.
+
+  partial "photos/copy.html" (dict "photo" $photo "how" "resize 600x webp q80 Lanczos") */ -}}
+{{- $out := false -}}
+{{- $filters := slice images.AutoOrient (images.Process .how) -}}
+{{- with .more }}{{ $filters = $filters | append . }}{{ end -}}
+{{- $made := try (.photo.image.Filter $filters) -}}
+{{- if $made.Err -}}
+  {{- errorf "Contactsheet: %s can't be read, so it may be damaged. Export it again as a JPEG." .photo.name -}}
+{{- else -}}
+  {{- $out = $made.Value -}}
+{{- end -}}
+{{- return $out -}}

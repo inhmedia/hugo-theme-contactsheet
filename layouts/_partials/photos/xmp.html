@@ -1,0 +1,35 @@
+{{- /* Whether XMP text names the camera's make or model, a serial number, a GPS
+position, or a city, state, country or place. XMP lets each file choose the
+prefix of a namespace, so the prefixes are read from the text first. A property
+counts when it has a value: an attribute in either kind of quotes, or an element
+with text or more elements in it.
+
+  partial "photos/xmp.html" $text */ -}}
+{{- $text := . -}}
+{{- $found := false -}}
+{{- $names := dict
+  "http://ns.adobe.com/tiff/1.0/" "Make|Model"
+  "http://ns.adobe.com/exif/1.0/" "GPSLatitude|GPSLongitude|GPSDestLatitude|GPSDestLongitude|GPSAreaInformation"
+  "http://ns.adobe.com/exif/1.0/aux/" "SerialNumber|LensSerialNumber"
+  "http://cipa.jp/exif/1.0/" "BodySerialNumber|LensSerialNumber"
+  "http://ns.adobe.com/photoshop/1.0/" "City|State|Country"
+  "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/" "Location|CountryCode"
+  "http://iptc.org/std/Iptc4xmpExt/2008-02-29/" "LocationCreated|LocationShown|LocationName|City|ProvinceState|CountryName|CountryCode|Sublocation|WorldRegion|GPSLatitude|GPSLongitude"
+-}}
+{{- range $uri, $props := $names -}}
+  {{- if and (not $found) (strings.Contains $text $uri) -}}
+    {{- $quoted := replace $uri "." `\.` -}}
+    {{- $element := `(?:\s[^>]*[^/>])?>\s*(?:[^<\s]|<[^/])` -}}
+    {{- range findRESubmatch (printf `xmlns:([A-Za-z_][\w.-]*)\s*=\s*["']%s["']` $quoted) $text -1 -}}
+      {{- $p := replace (index . 1) "." `\.` -}}
+      {{- if not $found -}}
+        {{- $found = or (findRE (printf `(?:^|[^\w.:-])%s:(?:%s)\s*=\s*(?:"\s*[^"\s]|'\s*[^'\s])` $p $props) $text 1) (findRE (printf `<%s:(?:%s)%s` $p $props $element) $text 1) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- /* The namespace can also be the default one, without a prefix, for elements. */ -}}
+    {{- if and (not $found) (findRE (printf `xmlns\s*=\s*["']%s["']` $quoted) $text 1) -}}
+      {{- $found = findRE (printf `<(?:%s)%s` $props $element) $text 1 -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (not (not $found)) -}}

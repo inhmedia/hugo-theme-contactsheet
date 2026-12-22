@@ -1,0 +1,16 @@
+{{- /* The folders of templates Hugo uses, as layers, the first winning: the
+site's own, which is layouts/, or the folder layoutDir names, or the folders the
+settings mount as layouts, which then take its place; then the layouts/ folder
+of each theme the site uses, in order. Each layer is { roots }, a list of
+{ source, target }, with target from the root of the layouts.
+
+  partialCached "photos/layouts.html" "layouts" */ -}}
+{{- $site := partialCached "photos/mounts.html" "layouts" "layouts" -}}
+{{- if not $site -}}
+  {{- $dir := "layouts" -}}
+  {{- range partial "photos/setting.html" "layoutDir" }}{{ with .value }}{{ $dir = strings.Trim (strings.TrimPrefix "./" (replace (string .) "\\" "/")) "/" }}{{ end }}{{ end -}}
+  {{- if not (findRE `^(/|\.\.|[a-zA-Z]:)` $dir 1) }}{{ $site = slice (dict "source" $dir "target" "") }}{{ end -}}
+{{- end -}}
+{{- $out := slice (dict "roots" $site) -}}
+{{- range partialCached "photos/themes.html" "themes" }}{{ $out = $out | append (dict "roots" (slice (dict "source" (printf "%s/layouts" .) "target" ""))) }}{{ end -}}
+{{- return $out -}}

@@ -1,0 +1,32 @@
+{{- /* One item per series, newest first, with its first final as a picture. It's a
+JPEG, because some feed readers still can't show WebP. */ -}}
+{{- $site := partialCached "settings.html" . -}}
+{{- $home := site.Home.Permalink -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+<title>{{ $site.title }}</title>
+<description>{{ $site.description | default $site.title }}</description>
+<link>{{ $home }}</link>
+<language>{{ $site.locale }}</language>
+<atom:link href="{{ $home }}rss.xml" rel="self" type="application/rss+xml"/>
+{{- range partialCached "series/all.html" . }}
+<item>
+<title>{{ .title }}</title>
+<link>{{ .url }}</link>
+<guid isPermaLink="true">{{ .url }}</guid>
+<description>{{ .description }}</description>
+<pubDate>{{ .page.Date.UTC.Format "Mon, 02 Jan 2006 15:04:05 GMT" }}</pubDate>
+{{- $words := printf "<p>%s</p>" (htmlEscape .description) }}
+{{- $alt := .cover.alt }}
+{{- with partialCached "photos/jpeg.html" .cover .cover.key }}
+{{- $words = printf "<p><img src=\"%s\" width=\"%d\" height=\"%d\" alt=\"%s\"></p>%s" (htmlEscape .url) .width .height (htmlEscape $alt) $words }}
+<media:content url="{{ .url }}" medium="image" type="image/jpeg" width="{{ .width }}" height="{{ .height }}"/>
+<media:description>{{ $alt }}</media:description>
+{{- end }}
+<content:encoded>{{ $words | replaceRE "&#34;" "&quot;" | replaceRE "&#39;" "'" | transform.XMLEscape | safeHTML }}</content:encoded>
+</item>
+{{- end }}
+</channel>
+</rss>
+{{ partial "photos/later.html" . -}}

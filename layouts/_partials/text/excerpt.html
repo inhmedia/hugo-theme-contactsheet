@@ -1,0 +1,26 @@
+{{- /* The first paragraph of a page's Markdown in plain words, cut to about 155
+characters, for its meta description. Headings, quotes, tables, lists, images,
+code, HTML and blocks that open with a shortcode are skipped. "" without one.
+
+  partial "text/excerpt.html" .RawContent */ -}}
+{{- $out := "" -}}
+{{- $skip := "^([<#>|-]|\\*\\s|\\d+\\.\\s|!\\[|\\[[^\\]]+\\]:|\\{\\{)" -}}
+{{- $body := replaceRE "(?ms)^(```|~~~).*?^(```|~~~)[^\\n]*$" "" . -}}
+{{- range split (replaceRE "\\n\\s*\\n" "\x1e" $body) "\x1e" -}}
+  {{- $block := trim . " \t\r\n" -}}
+  {{- if and $block (not $out) (not (findRE $skip $block 1)) -}}
+    {{- $out = $block
+      | replaceRE "!\\[[^\\]]*\\]\\([^)]*\\)" ""
+      | replaceRE `\{\{[<%].*?[%>]\}\}` ""
+      | replaceRE "\\[\\^[^\\]]+\\]" ""
+      | replaceRE "\\[([^\\]]+)\\]\\([^)]*\\)" "$1"
+      | replaceRE "\\[([^\\]]+)\\]\\[[^\\]]*\\]" "$1"
+      | replaceRE "[*_`]" ""
+      | replaceRE "<[^>]+>" ""
+      | replaceRE "\\s+" " "
+      | htmlUnescape
+      | strings.TrimSpace
+    -}}
+  {{- end -}}
+{{- end -}}
+{{- return partial "text/shorten.html" (dict "text" $out "max" 155) -}}

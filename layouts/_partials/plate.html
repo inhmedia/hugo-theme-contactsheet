@@ -1,0 +1,5 @@
+{{- /* The <img> of a large photo outside the enlarged frame.
+
+  partial "plate.html" (dict "large" $large "alt" $alt "sizes" "94vw" "first" true) */ -}}
+<img src="{{ .large.src }}" srcset="{{ .large.srcset }}" sizes="{{ .sizes }}" width="{{ .large.width }}" height="{{ .large.height }}" alt="{{ .alt }}"{{ with .title }} title="{{ . }}"{{ end }}{{ if .first }} fetchpriority="high"{{ else }} loading="lazy"{{ end }} decoding="async" />
+{{- /**/ -}}

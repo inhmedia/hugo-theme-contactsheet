@@ -1,0 +1,13 @@
+{{- /* The six frames in a row with the most finals: the earliest, when several
+runs have as many. The home page shows these of a longer series.
+
+  partial "series/most-finals.html" $series.photos */ -}}
+{{- $photos := . -}}
+{{- $size := 6 -}}
+{{- $best := 0 -}}
+{{- $most := -1 -}}
+{{- range $start := seq 0 (math.Max 0 (sub (len $photos) $size)) -}}
+  {{- $finals := len (where (first $size (after $start $photos)) "final" true) -}}
+  {{- if gt $finals $most }}{{ $best = $start }}{{ $most = $finals }}{{ end -}}
+{{- end -}}
+{{- return first $size (after $best $photos) -}}

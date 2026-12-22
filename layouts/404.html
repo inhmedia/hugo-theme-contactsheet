@@ -1,0 +1,16 @@
+{{ define "main" }}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+{{- $items := slice -}}
+{{- range $view.list }}{{ $items = $items | append (dict "href" .path "title" .title "meta" .meta) }}{{ end -}}
+<div class="view view--text">
+  {{ partial "who.html" (dict "page" . "heading" $view.heading "text" "This address isn’t on the site. It may have moved, or the link may be mistyped.") }}
+  <div class="page" id="text">
+    {{- with $items }}
+    <section aria-labelledby="series">
+      <h2 id="series">Series</h2>
+      {{ partial "index.html" . }}
+    </section>
+    {{- end }}
+  </div>
+</div>
+{{ end }}

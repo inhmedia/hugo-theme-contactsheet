@@ -1,0 +1,68 @@
+{{- /* One series, ready for the pages: its words, and its photos numbered. `ok` is
+false when a required field is missing or nothing can be shown. It then stays out
+of the lists, the feed, the sitemap and llms.txt. Call it through partialCached.
+
+  partialCached "series/open.html" $page $page.Path */ -}}
+{{- $page := . -}}
+{{- $file := partial "text/file.html" . -}}
+{{- $title := partial "text/plain.html" .Title -}}
+{{- $description := partial "text/plain.html" .Description -}}
+{{- /* A date with only a year, or without dashes, is a number, which Hugo takes for seconds since 1970. */ -}}
+{{- $unix := .Date.Unix -}}
+{{- $number := and (gt $unix 0) (lt $unix 100000000) (or (lt $unix 10000) (ne (mod $unix 3600) 0)) -}}
+{{- $dated := not (or .Date.IsZero $number) -}}
+{{- $missing := slice -}}
+{{- if not $title }}{{ $missing = $missing | append "title" }}{{ end -}}
+{{- if not $description }}{{ $missing = $missing | append "description" }}{{ end -}}
+{{- if not $dated }}{{ $missing = $missing | append "date (write one such as 2026-02-14)" }}{{ end -}}
+{{- with $missing }}{{ warnf "Contactsheet: %s has no %s, so the series isn't listed on the site." $file (partial "text/list.html" .) }}{{ end -}}
+{{- $title = partial "text/title.html" . -}}
+
+{{- $first := 1 -}}
+{{- with strings.TrimSpace (partial "text/typed.html" (dict "page" . "name" "firstFrame")) -}}
+  {{- if findRE `^\d{1,9}$` . 1 -}}
+    {{- $first = int (strings.TrimLeft "0" . | default "0") -}}
+  {{- else -}}
+    {{- warnf "Contactsheet: %s has firstFrame: %s, which isn't a whole number of 0 or more. The frames start at 1." $file . -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* The folder's name, which the links to frames start with. */ -}}
+{{- $id := trim (anchorize (replace (strings.TrimPrefix "/work/" .Path) "/" "-") | replaceRE "-+" "-") "-" | default "series" -}}
+{{- $roll := partial "text/typed.html" (dict "page" . "name" "roll") -}}
+{{- $years := partial "text/plain.html" .Params.years -}}
+{{- if and (not $years) $dated }}{{ $years = .Date.Format "2006" }}{{ end -}}
+{{- $meta := slice -}}
+{{- with $years }}{{ $meta = $meta | append . }}{{ end -}}
+{{- with $roll }}{{ $meta = $meta | append (printf "%s %s" (cond (gt (len $meta) 0) "roll" "Roll") .) }}{{ end -}}
+{{- $edge := partial "text/plain.html" .Params.edgeText | default (partialCached "settings.html" .).edge -}}
+
+{{- $photos := slice -}}
+{{- range partial "series/frames.html" (dict "page" $page "title" $title "id" $id "first" $first) -}}
+  {{- $place := cond (gt (len $roll) 0) (printf "Roll %s, frame %d" $roll .number) (printf "Frame %d" .number) -}}
+  {{- $photos = $photos | append (merge . (dict "title" $title "place" $place "path" (printf "%s#%s" $page.RelPermalink .id) "url" (printf "%s#%s" $page.Permalink .id) "roll" $roll "edge" $edge)) -}}
+{{- end -}}
+{{- $cover := false -}}
+{{- range $photos }}{{ if and .final (not $cover) }}{{ $cover = . }}{{ end }}{{ end -}}
+{{- if and $photos (not $cover) }}{{ $cover = index $photos 0 }}{{ end -}}
+
+{{- return dict
+  "ok" (and (not $missing) (gt (len $photos) 0))
+  "id" $id
+  "key" $page.Path
+  "page" $page
+  "title" $title
+  "heading" (partial "text/plain.html" .Params.heading | default $title)
+  "description" $description
+  "dated" $dated
+  "unix" $unix
+  "years" $years
+  "meta" (delimit $meta ", ")
+  "roll" $roll
+  "edge" $edge
+  "path" $page.RelPermalink
+  "url" $page.Permalink
+  "noindex" (partial "text/true.html" .Params.noindex)
+  "photos" $photos
+  "cover" $cover
+-}}

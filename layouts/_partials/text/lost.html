@@ -1,0 +1,17 @@
+{{- /* The file behind an address in the site, when Hugo leaves its page out: a
+draft, or a page with a date in the future. "" when the page is there, or when no
+file fits.
+
+  partial "text/lost.html" "/prints/" */ -}}
+{{- $out := "" -}}
+{{- if and (hasPrefix . "/") (not (hasPrefix . "//")) -}}
+  {{- $base := strings.TrimSuffix "/" ("" | relLangURL) -}}
+  {{- $path := trim (strings.TrimPrefix $base (replaceRE `[?#].*$` "" .)) "/" -}}
+  {{- if and $path (not (site.GetPage (printf "/%s" $path))) -}}
+    {{- range slice "%s.md" "%s/index.md" "%s/_index.md" -}}
+      {{- $file := printf . $path -}}
+      {{- if and (not $out) (partial "text/there.html" $file) }}{{ $out = printf "%s/%s" (partialCached "text/content.html" "content") $file }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

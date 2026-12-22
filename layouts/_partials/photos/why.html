@@ -1,0 +1,46 @@
+{{- /* Why Hugo publishes the files in a folder of content as they are, and what to
+change, as words for the stop in photos/private.html: the build of its own in the
+front matter of a page file there, in any language, or of the page Hugo has for
+the folder, such as one a folder is mounted into; or the cascade in the front
+matter of the page or of a page above it that reaches it first; or the site's
+settings. page is the page Hugo has for the folder, or false.
+
+  partial "photos/why.html" (dict "folder" "content/party" "page" $page) */ -}}
+{{- $out := "" -}}
+{{- with try (os.ReadDir .folder) -}}
+  {{- range .Value -}}
+    {{- $file := printf "%s/%s" $.folder .Name -}}
+    {{- if and (not $out) (not .IsDir) (findRE `^_?index(\.[\w-]+)?\.(md|markdown|mdown|mkd|mkdn|html?|org|adoc|asciidoc|ad|pandoc|pdc|rst)$` .Name 1) (eq (partial "photos/page-file.html" $file) "open") -}}
+      {{- $out = printf "%s has a build of its own in its front matter, without publishResources: false. Add publishResources: false to it." $file -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with and (not $out) .page -}}
+  {{- with .File -}}
+    {{- $file := partial "text/file.html" $.page -}}
+    {{- if eq (partial "photos/page-file.html" $file) "open" -}}
+      {{- $out = printf "%s has a build of its own in its front matter, without publishResources: false. Add publishResources: false to it." $file -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $out -}}
+  {{- $decided := false -}}
+  {{- $page := .page -}}
+  {{- range seq 64 -}}
+    {{- if and $page (not $decided) -}}
+      {{- with $page.File -}}
+        {{- $file := partial "text/file.html" $page -}}
+        {{- $cascade := partial "photos/cascade.html" $file -}}
+        {{- if eq $cascade "open" -}}
+          {{- $out = printf "The cascade in the front matter of %s has a build without publishResources: false. Add publishResources: false to it." $file -}}
+        {{- end -}}
+        {{- $decided = ne $cascade "" -}}
+      {{- end -}}
+      {{- $page = $page.Parent -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and .page (not $decided) -}}
+    {{- $out = "Add publishResources = false under [cascade.build] in hugo.toml." -}}
+  {{- end -}}
+{{- end -}}
+{{- return ($out | default "Add publishResources = false under [cascade.build] in hugo.toml. If the front matter of a page has its own \"build\" or \"_build\", add publishResources: false there too.") -}}

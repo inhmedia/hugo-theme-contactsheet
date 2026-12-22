@@ -1,0 +1,22 @@
+{{- /* A photo ready to make copies of: its width and height the right way up, and
+a key that names it in Hugo's caches. False when Hugo can't read the file, which
+can be something else than its name says.
+
+`name` is what a message calls the photo. Never print .image.RelPermalink or
+.Permalink: that publishes the original.
+
+  partial "photos/open.html" (dict "image" $resource "key" "work/arcade/arcade-9.jpg" "name" "content/work/arcade/arcade-9.jpg") */ -}}
+{{- $out := false -}}
+{{- $image := .image -}}
+{{- $width := try $image.Width -}}
+{{- if and (not $width.Err) $width.Value -}}
+  {{- $size := slice $image.Width $image.Height -}}
+  {{- if ge (partial "compat/turn.html" $image) 5 }}{{ $size = slice $image.Height $image.Width }}{{ end -}}
+  {{- /* Hugo can't make an address from a name with a % in it, and other signs mean something there. */ -}}
+  {{- $name := path.Base .key -}}
+  {{- if findRE `[^\p{L}\p{N} ._()-]` $name 1 -}}
+    {{- $image = resources.Copy (partial "photos/name.html" .key) $image -}}
+  {{- end -}}
+  {{- $out = dict "image" $image "width" (index $size 0) "height" (index $size 1) "key" .key "name" .name -}}
+{{- end -}}
+{{- return $out -}}

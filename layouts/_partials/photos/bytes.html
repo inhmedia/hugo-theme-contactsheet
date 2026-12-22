@@ -1,0 +1,107 @@
+{{- /* What the bytes of a file say, for photos/traces.html, and for an SVG beside
+a page or in assets/: { verdict, what, picture, svg, sidecar }, as
+photos/traces.html gives them. data is the file's bytes, named the kind
+photos/kind.html gives its name, and sidecar and svg say that its name ends in .xmp
+or .svg, or that it's used as an SVG. An SVG is also known by how it starts. It's
+read for XMP and for each photo it holds as base64 data, which is read by these
+same rules, three levels deep, counted by depth. An SVG compressed with gzip, as a
+.svgz is, can't be read: its svg is "compressed".
+
+  partial "photos/bytes.html" (dict "data" $text "named" "photo" "sidecar" false "svg" false) */ -}}
+{{- $data := .data -}}
+{{- $photo := .named -}}
+{{- $depth := .depth | default 0 -}}
+{{- $sidecar := .sidecar -}}
+{{- $verdict := "" -}}
+{{- $what := "" -}}
+{{- $isPicture := ne $photo "" -}}
+{{- $found := "" -}}
+{{- $at4 := first 4 (after 4 $data) -}}
+{{- $tiff := or (hasPrefix $data "II*\x00") (hasPrefix $data "MM\x00*") -}}
+{{- $png := hasPrefix $data "\x89PNG\r\n\x1a\n" -}}
+{{- $bmff := eq $at4 "ftyp" -}}
+{{- $jxl := or (hasPrefix $data "\x00\x00\x00\x0cJXL \r\n\x87\n") (hasPrefix $data "\xff\x0a") -}}
+{{- $xmp := or $sidecar (findRE `^\x{feff}?\s*<(?:\?xpacket|x:xmpmeta)\b` (first 64 $data) 1) -}}
+{{- $picture := or $photo $xmp $tiff $png $bmff $jxl (hasPrefix $data "\xff\xd8\xff") (hasPrefix $data "GIF8") (and (hasPrefix $data "RIFF") (eq (first 4 (after 8 $data)) "WEBP")) (hasPrefix $data "BM") (hasPrefix $data "8BPS") (hasPrefix $data "\x00\x00\x00\x0cjP  ") -}}
+{{- $isPicture = not (not $picture) -}}
+{{- $svg := and (not $picture) (or .svg (findRE `^\x{feff}?\s*(?:<\?xml[^>]*\?>\s*)?(?:(?:<!--(?:[^-]|-[^-])*-->|<!DOCTYPE[^>]*>)\s*)*<svg\b` (first 4096 $data) 1)) -}}
+{{- if and .svg (hasPrefix $data "\x1f\x8b") -}}
+  {{- $verdict = "unknown" -}}
+  {{- $what = "a compressed SVG" -}}
+  {{- $found = "compressed" -}}
+  {{- $isPicture = true -}}
+{{- else if or (hasPrefix $data "IIRO") (hasPrefix $data "IIRS") (hasPrefix $data "IIU\x00") (hasPrefix $data "FUJIFILMCCD-RAW") (hasPrefix $data "\x00MRM") (and $bmff (hasPrefix (after 8 $data) "crx ")) -}}
+  {{- $verdict = "raw" -}}
+  {{- $isPicture = true -}}
+{{- else if or $picture $svg -}}
+  {{- /* EXIF. A TIFF file is its own table; the other kinds have one after a TIFF header somewhere. */ -}}
+  {{- if $svg -}}
+  {{- else if $tiff -}}
+    {{- if partial "photos/tiff.html" $data }}{{ $verdict = "found" }}{{ end -}}
+  {{- else -}}
+    {{- range $mark := slice "II*\x00" "MM\x00*" -}}
+      {{- /* $at is where each part starts, 4 bytes after its header. */ -}}
+      {{- $at := 0 -}}
+      {{- range $i, $part := split $data $mark -}}
+        {{- if and (gt $i 0) (not $verdict) (partial "photos/tiff.html" (after (sub $at 4) $data)) }}{{ $verdict = "found" }}{{ end -}}
+        {{- $at = add $at (len $part) 4 -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* XMP: from shortly before each RDF namespace to the end of that RDF. */ -}}
+  {{- if not $verdict -}}
+    {{- $parts := split $data "http://www.w3.org/1999/02/22-rdf-syntax-ns#" -}}
+    {{- range $i, $part := after 1 $parts -}}
+      {{- $before := index $parts $i -}}
+      {{- $window := printf "%s%s" (after (cond (gt (len $before) 4096) (sub (len $before) 4096) 0) $before) (index (split $part "RDF>") 0) -}}
+      {{- if and (not $verdict) (partial "photos/xmp.html" $window) }}{{ $verdict = "found" }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $svg -}}
+    {{- with $verdict }}{{ $found = "metadata" }}{{ end -}}
+    {{- /* Photos it holds as data, which Inkscape does with a photo put in it. */ -}}
+    {{- if lt $depth 3 -}}
+      {{- range findRESubmatch `(?i)data:image/[a-z0-9.+-]+;base64,((?:[A-Za-z0-9+/=\s]|&#(?:x[0-9a-f]+|[0-9]+);)+)` $data -1 -}}
+        {{- if not $verdict -}}
+          {{- with try (base64Decode (replaceRE `(?i)\s+|&#(?:x[0-9a-f]+|[0-9]+);` "" (index . 1))) -}}
+            {{- if .Err -}}
+              {{- $verdict = "unknown" -}}
+              {{- $found = "photo" -}}
+              {{- $what = "that can't be decoded" -}}
+            {{- else -}}
+              {{- $inner := partial "photos/bytes.html" (dict "data" .Value "named" "" "depth" (add $depth 1)) -}}
+              {{- if in (slice "found" "raw") $inner.verdict -}}
+                {{- $verdict = "found" -}}
+                {{- $found = "photo" -}}
+              {{- else if eq $inner.verdict "unknown" -}}
+                {{- $verdict = "unknown" -}}
+                {{- $found = "photo" -}}
+                {{- /* An SVG inside says already what its photo has. */ -}}
+                {{- $what = cond (eq $inner.svg "photo") $inner.what (printf "with %s" $inner.what) -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $isPicture = ne $verdict "" -}}
+  {{- else if and (not $verdict) (partial "photos/photoshop.html" $data) }}{{ $verdict = "found" }}{{ end -}}
+  {{- /* What the theme can't read. */ -}}
+  {{- if and (not $verdict) (not $svg) -}}
+    {{- if $png -}}
+      {{- with findRESubmatch `(Raw profile type [\x21-\x7e]+)\x00` $data 1 -}}
+        {{- $what = printf "a PNG text chunk, %q, that holds metadata in hex" (index . 0 1) -}}
+      {{- else -}}
+        {{- with or (findRESubmatch `zTXt([\x20-\x7e]{1,79})\x00\x00` $data 1) (findRESubmatch `iTXt([\x20-\x7e]{1,79})\x00\x01` $data 1) -}}
+          {{- $what = printf "a compressed PNG text chunk, %q" (index . 0 1) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- else if $jxl -}}
+      {{- if or (strings.Contains $data "brobExif") (strings.Contains $data "brobxml ") }}{{ $what = "a compressed JPEG XL box of metadata" }}{{ end -}}
+    {{- else if $bmff -}}
+      {{- if findRE `application/rdf\+xml\x00[\x21-\x7e]` $data 1 }}{{ $what = "compressed XMP" }}{{ end -}}
+    {{- end -}}
+    {{- with $what }}{{ $verdict = "unknown" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return dict "verdict" $verdict "what" $what "picture" $isPicture "svg" $found "sidecar" (not (not $xmp)) -}}

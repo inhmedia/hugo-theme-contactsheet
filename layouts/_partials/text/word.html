@@ -1,0 +1,5 @@
+{{- /* The same without spaces around it, for what isn't printed as text: an
+address, a file name, a switch or a number.
+
+  partial "text/word.html" .Params.image */ -}}
+{{- return strings.TrimSpace (partial "text/plain.html" .) -}}

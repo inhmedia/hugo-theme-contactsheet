@@ -1,0 +1,16 @@
+{{- /* Every page except the 404 page, pages marked noindex, and those that lack a
+field they need. */ -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{{- range site.Pages }}
+  {{- if and .Permalink (in (slice "home" "section" "page") .Kind) (not (partialCached "view.html" . .RelPermalink).noindex) }}
+  <url>
+    <loc>{{ .Permalink }}</loc>
+    {{- if and (not .Lastmod.IsZero) (gt .Lastmod.Unix 100000000) }}
+    <lastmod>{{ .Lastmod.Format "2006-01-02" }}</lastmod>
+    {{- end }}
+  </url>
+  {{- end }}
+{{- end }}
+</urlset>
+{{ partial "photos/later.html" . -}}

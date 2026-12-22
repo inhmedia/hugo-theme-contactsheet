@@ -1,0 +1,34 @@
+{{- /* Names the photos in content/work/ that would be left out without a word: one
+outside the folder of a series, and a folder without an index.md. Messages name
+the content folder as the settings do. baseof.html calls it with the home page
+and the 404 page, and photos/later.html with another page when neither has. */ -}}
+{{- $content := partialCached "text/content.html" "content" -}}
+{{- with site.GetPage "/work" -}}
+  {{- $folders := slice -}}
+  {{- $texts := dict -}}
+  {{- range .Resources -}}
+    {{- $folder := path.Dir .Name -}}
+    {{- if partial "photos/kind.html" .Name -}}
+      {{- if eq $folder "." -}}
+        {{- warnf "Contactsheet: %s/work/%s isn't in the folder of a series, so it isn't on the site." $content .Name -}}
+      {{- else -}}
+        {{- $folders = $folders | append $folder -}}
+      {{- end -}}
+    {{- else if findRE `(?i)^index\.\w+$` (path.Base .Name) 1 -}}
+      {{- $texts = merge $texts (dict $folder (path.Base .Name)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* A folder with an _index.md is a section to Hugo, which has no frames. */ -}}
+  {{- range .Sections -}}
+    {{- $photos := false -}}
+    {{- range .Resources }}{{ if partial "photos/kind.html" .Name }}{{ $photos = true }}{{ end }}{{ end -}}
+    {{- with .File }}{{ if $photos }}{{ warnf "Contactsheet: %s/%s has photos but isn't on the site, because its text is in _index.md. Rename that file to index.md." $content (replace .Dir "\\" "/") }}{{ end }}{{ end -}}
+  {{- end -}}
+  {{- range $folder := uniq $folders -}}
+    {{- with index $texts $folder -}}
+      {{- warnf "Contactsheet: %s/work/%s/ has photos but isn't on the site, because its text is in %s. Rename that file to index.md." $content $folder . -}}
+    {{- else -}}
+      {{- warnf "Contactsheet: %s/work/%s/ has photos but no index.md, so it isn't on the site." $content $folder -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

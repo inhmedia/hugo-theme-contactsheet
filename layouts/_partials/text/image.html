@@ -1,0 +1,38 @@
+{{- /* A picture in the text of a page. A photo beside the page, beside another page
+or in assets/ is shown in smaller copies. The build stops when there's no such
+file.
+
+  partial "text/image.html" (dict "page" $page "src" "photo.jpg" "alt" "…" "title" "…") */ -}}
+{{- $src := partial "text/word.html" .src -}}
+{{- if eq $src "contactsheet:probe" -}}
+  {{- /* photos/private.html checks that pictures go through here. */ -}}
+  contactsheet-image
+{{- else -}}
+{{- $where := partial "text/file.html" .page -}}
+{{- /* "IMG%2010.jpg" in Markdown means "IMG 10.jpg". */ -}}
+{{- $name := $src -}}
+{{- with try (urls.Parse $src) }}{{ with .Value }}{{ if not .Host }}{{ $name = .Path }}{{ end }}{{ end }}{{ end -}}
+{{- $file := or (partial "photos/find.html" (dict "page" .page "name" $src)) (partial "photos/find.html" (dict "page" .page "name" (partial "text/composed.html" $name))) -}}
+{{- if not $src -}}
+  {{- errorf "Contactsheet: %s has a picture without an address." $where -}}
+{{- else if $file -}}
+  {{- $photo := partial "photos/open.html" (dict "image" $file "key" (printf "%s %s" .page.Path $name) "name" (printf "%q in %s" $src $where)) -}}
+  {{- if $photo -}}
+    {{- partial "plate.html" (dict "large" (partial "photos/large.html" $photo) "alt" .alt "title" .title "sizes" "(min-width: 40rem) 38rem, 94vw") -}}
+  {{- else if partial "photos/drawing.html" $file -}}
+    {{- if not (partial "photos/svg.html" (dict "file" $file "where" $where "src" $src "verb" "shows")) -}}
+    <img src="{{ $file.RelPermalink }}" alt="{{ .alt }}"{{ with .title }} title="{{ . }}"{{ end }} loading="lazy" decoding="async" />
+    {{- end -}}
+  {{- else -}}
+    {{- errorf "Contactsheet: %s can't use %q. %s" $where $src (partial "photos/refuse.html" $name) -}}
+  {{- end -}}
+{{- else -}}
+  {{- if findRE `^([a-zA-Z][a-zA-Z0-9+.-]*:|//)` $src 1 -}}
+  {{- else if partial "text/static.html" $name -}}
+    {{- /* Hugo publishes it as it is, and photos/private.html checks it. */ -}}
+  {{- else -}}
+    {{- errorf "Contactsheet: %s shows %q, but that file isn't beside the page, or in %s/, assets/ or static/." $where $src (partialCached "text/content.html" "content") -}}
+  {{- end -}}
+  <img src="{{ partial "href.html" $src }}" alt="{{ .alt }}"{{ with .title }} title="{{ . }}"{{ end }} loading="lazy" decoding="async" />
+{{- end -}}
+{{- end -}}

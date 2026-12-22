@@ -1,0 +1,5 @@
+{{- /* Fenced code as plain <pre tabindex="0"><code>, in the colors of the page. The
+tabindex lets a keyboard scroll a long line. */ -}}
+<pre tabindex="0"><code{{ with .Type }} class="language-{{ . }}"{{ end }}>{{ .Inner }}
+</code></pre>
+{{- "" -}}

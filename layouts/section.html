@@ -1,0 +1,20 @@
+{{- /* A section with an _index.md of its own, such as content/work/_index.md: its
+text and a list of what's in it. The theme's demo has none. */ -}}
+{{ define "main" }}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+{{- $items := slice -}}
+{{- if eq .Path "/work" -}}
+  {{- range partialCached "series/all.html" . }}{{ $items = $items | append (dict "href" .path "title" .title "meta" .meta) }}{{ end -}}
+{{- else -}}
+  {{- range .Pages }}{{ $items = $items | append (dict "href" .RelPermalink "title" (partial "text/title.html" .)) }}{{ end -}}
+{{- end -}}
+<div class="view view--text">
+  {{ partial "who.html" (dict "page" . "heading" $view.heading "text" $view.description) }}
+  <div class="page" id="text">
+    {{- with .Content }}
+    <div class="prose">{{ . }}</div>
+    {{- end }}
+    {{- with $items }}{{ partial "index.html" . }}{{ end }}
+  </div>
+</div>
+{{ end }}

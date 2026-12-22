@@ -1,0 +1,41 @@
+{{- /* The file that an address in a page's front matter or text means, or false:
+one beside the page, one beside another page ("/work/arcade/arcade-9.jpg", with or
+without the slash, or "../work/arcade/arcade-9.jpg"), one in assets/, or one that
+belongs to no page, such as a photo in a draft. Nothing is published by finding it.
+
+  partial "photos/find.html" (dict "page" $page "name" "arcade-9.jpg") */ -}}
+{{- $found := false -}}
+{{- $name := strings.TrimPrefix "./" .name -}}
+{{- if and $name (not (findRE `^([a-zA-Z][a-zA-Z0-9+.-]*:|//)` $name 1)) -}}
+  {{- $here := "" -}}
+  {{- with .page.File }}{{ $here = strings.Trim (replace .Dir "\\" "/") "/" }}{{ end -}}
+  {{- $names := slice (strings.TrimPrefix "/" (path.Join "/" $name)) -}}
+  {{- if not (hasPrefix $name "/") }}{{ $names = slice (strings.TrimPrefix "/" (path.Join "/" $here $name)) | append $names | uniq }}{{ end -}}
+  {{- range $file := $names -}}
+    {{- /* The photo belongs to the nearest page above it. */ -}}
+    {{- $parts := split $file "/" -}}
+    {{- range $down, $_ := $parts -}}
+      {{- $up := sub (len $parts) $down 1 -}}
+      {{- if not $found -}}
+        {{- $folder := delimit (first $up $parts) "/" -}}
+        {{- with site.GetPage (printf "/%s" $folder) -}}
+          {{- $found = .Resources.Get (delimit (after $up $parts) "/") | default false -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* resources.Get also finds a folder in assets/, as a file of no known kind that can't be read. */ -}}
+  {{- range $names -}}
+    {{- if not $found -}}
+      {{- with resources.Get . -}}
+        {{- if not (and (eq .MediaType.Type "application/octet-stream") (try .Content).Err) }}{{ $found = . }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $file := $names -}}
+    {{- if and (not $found) (partial "photos/kind.html" $file) (partial "text/there.html" $file) -}}
+      {{- $found = partial "photos/read.html" $file -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $found -}}

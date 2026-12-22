@@ -1,0 +1,9 @@
+{{- /* A photo as a JPEG at most 1,200 pixels wide, for sharing and for feed
+readers that can't show WebP. False when the photo is damaged.
+
+  partialCached "photos/jpeg.html" $photo $photo.key */ -}}
+{{- $out := false -}}
+{{- $width := int (math.Min 1200 .width) -}}
+{{- $height := int (math.Round (div (mul $width (float .height)) .width)) -}}
+{{- with partial "photos/copy.html" (dict "photo" . "how" (printf "resize %dx jpg q82 Lanczos" $width)) }}{{ $out = dict "url" .Permalink "width" $width "height" $height }}{{ end -}}
+{{- return $out -}}

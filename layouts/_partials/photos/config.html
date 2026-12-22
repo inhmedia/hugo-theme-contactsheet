@@ -1,0 +1,47 @@
+{{- /* The site's settings as its settings files have them, for the few that Hugo
+doesn't give templates: mounts, contentDir, staticDir, publishDir, theme and the
+markup settings. A list of maps, in the order Hugo reads the files, so a later
+one wins. Each comes from the first of hugo.toml, .yaml, .yml and .json, then
+config.*, at the site's root, which is the only one Hugo reads there; and from
+config/_default/ and config/<environment>/, where a file named after a setting,
+such as module.toml, holds just that setting. Settings given on the command line
+or in environment variables aren't seen. A file is read by the format its name
+gives, as Hugo reads it: without the name, transform.Unmarshal on 0.147.6 takes a
+TOML file whose first line is a comment with a colon for text. One the theme
+can't read stops the build, since the folders it names would go unchecked.
+Files are found with os.ReadDir, which shows only the site's own: readFile and
+fileExists also find a theme's files, such as this theme's hugo.toml. Given the
+folder of a theme in the site, such as "themes/mine", it reads that theme's.
+
+  partialCached "photos/config.html" "." "config" */ -}}
+{{- $folder := . -}}
+{{- $out := slice -}}
+{{- $files := slice -}}
+{{- /* The names of the files in a folder of the site, without a theme's. */ -}}
+{{- $own := dict -}}
+{{- range $dir := slice "." "config/_default" (printf "config/%s" hugo.Environment) -}}
+  {{- $names := slice -}}
+  {{- with try (os.ReadDir (path.Join $folder $dir)) }}{{ if not .Err }}{{ range .Value }}{{ if not .IsDir }}{{ $names = $names | append .Name }}{{ end }}{{ end }}{{ end }}{{ end -}}
+  {{- $own = merge $own (dict $dir $names) -}}
+{{- end -}}
+{{- $root := "" -}}
+{{- range $name := slice "hugo" "config" }}{{ range slice "toml" "yaml" "yml" "json" }}{{ $path := printf "%s.%s" $name . }}{{ if and (not $root) (in (index $own ".") $path) }}{{ $root = $path }}{{ end }}{{ end }}{{ end -}}
+{{- with $root }}{{ $files = $files | append (dict "path" (path.Join $folder .) "key" "") }}{{ end -}}
+{{- range $dir := uniq (slice "_default" hugo.Environment) -}}
+  {{- range $name := slice "hugo" "config" "module" "markup" "languages" -}}
+    {{- range slice "toml" "yaml" "yml" "json" -}}
+      {{- if in (index $own (printf "config/%s" $dir)) (printf "%s.%s" $name .) }}{{ $files = $files | append (dict "path" (path.Join $folder (printf "config/%s/%s.%s" $dir $name .)) "key" (cond (in (slice "hugo" "config") $name) "" $name)) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $file := $files -}}
+  {{- with try (transform.Unmarshal (resources.FromString (printf "contactsheet/settings/%s" $file.path) (readFile $file.path))) -}}
+    {{- if and (not .Err) (reflect.IsMap .Value) -}}
+      {{- $out = $out | append (cond (eq $file.key "") .Value (dict $file.key .Value)) -}}
+    {{- else if or .Err (ne .Value nil) -}}
+      {{- /* A file with only comments in it is nothing, and fine. */ -}}
+      {{- errorf "Contactsheet: the theme can't read the settings in %s, so it can't check the folders they name for photos that Hugo would publish as they are. Check that the file is %s, as its name says." $file.path (index (dict "toml" "TOML" "yaml" "YAML" "yml" "YAML" "json" "JSON") (strings.TrimPrefix "." (path.Ext $file.path))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

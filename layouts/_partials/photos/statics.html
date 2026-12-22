@@ -1,0 +1,36 @@
+{{- /* The folders Hugo publishes as they are, as { source, target }: source is
+the folder in the site, and target where its files go in the built site, "" for
+its root. These are static/, or the folders staticDir names, and those staticDir0 to
+staticDir10 add; or the folders the settings mount as static, which then take
+their place, as Hugo does; and the folders each theme and module the site uses
+puts on the site as they are (see photos/deps.html). Only folders inside the
+site's own folder are given, because a template can't read others, such as a
+module's.
+
+  partialCached "photos/statics.html" "statics" */ -}}
+{{- $out := slice -}}
+{{- with partialCached "photos/mounts.html" "static" "static" -}}
+  {{- $out = . -}}
+{{- else -}}
+  {{- $dirs := slice -}}
+  {{- range partial "photos/setting.html" "staticDir" }}{{ $dirs = cond (reflect.IsSlice .value) .value (slice .value) }}{{ end -}}
+  {{- $dirs = $dirs | default (slice "static") -}}
+  {{- $names := slice "staticdir" -}}
+  {{- range seq 0 10 }}{{ $names = $names | append (printf "staticdir%d" .) }}{{ end -}}
+  {{- range seq 0 10 -}}
+    {{- range partial "photos/setting.html" (printf "staticDir%d" .) }}{{ $dirs = $dirs | append (cond (reflect.IsSlice .value) .value (slice .value)) }}{{ end -}}
+  {{- end -}}
+  {{- range partial "photos/setting.html" "languages" -}}
+    {{- range $lang, $settings := .value }}{{ if reflect.IsMap $settings }}{{ range $name, $value := $settings }}{{ if in $names (lower $name) }}{{ $dirs = $dirs | append (cond (reflect.IsSlice $value) $value (slice $value)) }}{{ end }}{{ end }}{{ end }}{{ end -}}
+  {{- end -}}
+  {{- $project := printf "%s/" (strings.TrimRight "/" (replace hugo.WorkingDir "\\" "/")) -}}
+  {{- range $dirs -}}
+    {{- $dir := replace (string .) "\\" "/" -}}
+    {{- /* A full path to a folder in the site's folder is that folder. */ -}}
+    {{- if hasPrefix $dir $project }}{{ $dir = strings.TrimPrefix $project $dir }}{{ end -}}
+    {{- $dir = strings.Trim (strings.TrimPrefix "./" $dir) "/" -}}
+    {{- if and $dir (not (findRE `^(/|\.\.|[a-zA-Z]:)` $dir 1)) }}{{ $out = $out | append (dict "source" $dir "target" "") }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- range partialCached "photos/deps.html" "deps" }}{{ range .static }}{{ if .inside }}{{ $out = $out | append (dict "source" .folder "target" .target) }}{{ end }}{{ end }}{{ end -}}
+{{- return uniq $out -}}

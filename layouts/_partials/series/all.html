@@ -1,0 +1,11 @@
+{{- /* Every series on the site, newest first, and by title when two have the same
+date. Every page reads this list. Call it through partialCached.
+
+  partialCached "series/all.html" . */ -}}
+{{- $series := slice -}}
+{{- range where site.RegularPages "Section" "work" -}}
+  {{- with partialCached "series/open.html" . .Path }}{{ if .ok }}{{ $series = $series | append . }}{{ end }}{{ end -}}
+{{- end -}}
+{{- $sorted := slice -}}
+{{- range $index, $one := sort $series "title" }}{{ $sorted = $sorted | append (merge $one (dict "order" (printf "%012d%06d" (sub 99999999999 .unix) $index))) }}{{ end -}}
+{{- return partial "series/circled.html" (sort $sorted "order") -}}

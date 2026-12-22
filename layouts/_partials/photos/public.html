@@ -1,0 +1,11 @@
+{{- /* Whether a file beside a page or in assets/ can be published as it is, for a
+link: one of a kind that Hugo knows and that isn't a photo. Hugo knows the kind
+by the file itself, also when front matter gives it another name. It doesn't know
+HEIC or a camera's raw formats, so those are never published. An SVG counts, and
+photos/svg.html reads it before it's published.
+
+  partial "photos/public.html" $resource */ -}}
+{{- $type := "" -}}
+{{- with .MediaType }}{{ $type = .Type }}{{ end -}}
+{{- $photo := and (hasPrefix $type "image/") (ne $type "image/svg+xml") -}}
+{{- return and (in $type "/") (ne $type "application/octet-stream") (not $photo) -}}

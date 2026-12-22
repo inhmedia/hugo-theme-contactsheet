@@ -1,0 +1,18 @@
+{{- /* Whether Photoshop's blocks in some bytes hold IPTC that names a place (see
+photos/iptc.html). A JPEG keeps them in an APP13 segment, a TIFF in tag 0x8649.
+The IPTC block is "8BIM", 0x0404, a name padded to an even length, its size in 4
+bytes, and the data.
+
+  partial "photos/photoshop.html" $bytes */ -}}
+{{- $found := false -}}
+{{- range after 1 (split . "8BIM\x04\x04") -}}
+  {{- if and (not $found) (gt (len .) 6) -}}
+    {{- $skip := add (int (index . 0)) 1 -}}
+    {{- $skip = add $skip (mod $skip 2) -}}
+    {{- $size := partial "photos/number.html" (dict "data" . "at" $skip "size" 4 "big" true) -}}
+    {{- if gt $size 0 -}}
+      {{- if partial "photos/iptc.html" (first $size (after (add $skip 4) .)) }}{{ $found = true }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $found -}}

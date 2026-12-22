@@ -1,0 +1,40 @@
+{{- /* The site's own picture for sharing, defaultImage in hugo.toml, as { url,
+width, height }, or false. In assets/ or beside the home page, the theme makes a
+JPEG copy at most 1,200 pixels wide, without anything a camera wrote into it. In
+static/ it's used as it is, and photos/private.html stops the build when it says
+where it was taken or which camera took it, or can't be read. Width and height are 0 when they
+aren't known.
+
+  partialCached "photos/shared.html" $page "shared" */ -}}
+{{- $site := partialCached "settings.html" . -}}
+{{- $src := $site.image.src -}}
+{{- $out := false -}}
+{{- if findRE `^([a-zA-Z][a-zA-Z0-9+.-]*:|//)` $src 1 -}}
+  {{- with partial "href.html" $src }}{{ $out = dict "url" . "width" 0 "height" 0 }}{{ end -}}
+{{- else if $src -}}
+  {{- $name := $src -}}
+  {{- with try (urls.Parse $src) }}{{ with .Value }}{{ $name = .Path }}{{ end }}{{ end -}}
+  {{- $file := or (partial "photos/find.html" (dict "page" site.Home "name" $src)) (partial "photos/find.html" (dict "page" site.Home "name" (partial "text/composed.html" $name))) -}}
+  {{- $static := partial "text/static.html" $name -}}
+  {{- if and $file (ne $file.ResourceType "page") -}}
+    {{- $photo := partial "photos/open.html" (dict "image" $file "key" (printf "defaultImage %s" $name) "name" (printf "%s in hugo.toml" $src)) -}}
+    {{- if $photo -}}
+      {{- $out = partialCached "photos/jpeg.html" $photo $photo.key -}}
+    {{- else -}}
+      {{- errorf "Contactsheet: hugo.toml names %s as defaultImage, which the theme can't use. %s" $src (partial "photos/refuse.html" $name) -}}
+    {{- end -}}
+  {{- else if $static -}}
+    {{- $url := partial "absolute.html" (partial "href.html" $src) -}}
+    {{- $size := try (images.Config $static) -}}
+    {{- /* Sites that show shared links read these kinds of file, and not SVG or AVIF. */ -}}
+    {{- if or $size.Err (not (in (slice ".jpg" ".jpeg" ".png" ".webp" ".gif") (lower (path.Ext $name)))) -}}
+      {{- warnf "Contactsheet: hugo.toml names %s as defaultImage, which sites that show shared links can't use. Save it as a JPEG or PNG." $src -}}
+      {{- $out = dict "url" $url "width" 0 "height" 0 -}}
+    {{- else -}}
+      {{- $out = dict "url" $url "width" $size.Value.Width "height" $size.Value.Height -}}
+    {{- end -}}
+  {{- else -}}
+    {{- warnf "Contactsheet: hugo.toml names %s as defaultImage, but there's no such file in assets/ or static/." $src -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

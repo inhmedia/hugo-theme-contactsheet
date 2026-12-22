@@ -1,0 +1,23 @@
+{{- /* What the front matter of one page file says about the files beside it,
+for photos/front.html: "kept", "open", "skip" for a draft that isn't built, or
+"" when it has no "build" or "_build" of its own. Front matter that can't be
+read counts as "open".
+
+  partial "photos/page-file.html" "content/Fête/index.es.md" */ -}}
+{{- $out := "" -}}
+{{- $matter := partialCached "photos/matter.html" . . -}}
+{{- $lower := $matter.params -}}
+{{- if not $matter.read -}}
+  {{- $out = "open" -}}
+{{- else if and (eq (printf "%v" (index $lower "draft")) "true") (not site.BuildDrafts) -}}
+  {{- $out = "skip" -}}
+{{- else -}}
+  {{- range slice "build" "_build" -}}
+    {{- if isset $lower . -}}
+      {{- $kept := "" -}}
+      {{- with index $lower . }}{{ if reflect.IsMap . }}{{ range $key, $value := . }}{{ if eq (lower $key) "publishresources" }}{{ $kept = printf "%v" $value }}{{ end }}{{ end }}{{ end }}{{ end -}}
+      {{- if eq $kept "false" }}{{ if not $out }}{{ $out = "kept" }}{{ end }}{{ else }}{{ $out = "open" }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

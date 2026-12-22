@@ -1,0 +1,16 @@
+{{- $site := partialCached "settings.html" . -}}
+<footer class="foot">
+  {{- with $site.copyright }}
+  <span>{{ . }}</span>
+  {{- end }}
+  {{- with $site.license }}
+  <a href="{{ .href }}">{{ .label }}</a>
+  {{- end }}
+  <a href="{{ "rss.xml" | relURL }}">RSS</a>
+  {{- range $site.social }}
+  <a href="{{ .href }}" rel="me">{{ .label }}</a>
+  {{- end }}
+  {{- if $site.credit }}
+  <a class="foot__credit" href="https://pixelraider.com/themes/contactsheet/" rel="nofollow">Theme: Contactsheet by PixelRaider</a>
+  {{- end }}
+</footer>

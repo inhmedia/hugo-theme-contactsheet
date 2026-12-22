@@ -1,0 +1,54 @@
+{{- /* A series: every frame, the text about it, and the series before and after it. */ -}}
+{{ define "main" }}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+{{- $series := $view.work -}}
+<div class="view">
+  {{ partial "who.html" (dict "page" . "heading" $view.heading "meta" $series.meta "text" $series.description) }}
+  {{- with $view.first }}
+  {{ partial "stage.html" (dict "photos" $view.photos "current" . "tall" $view.tall "captions" true) }}
+  {{- end }}
+</div>
+{{- with $view.first }}
+<section class="sheet sheet--full" id="sheet" aria-label="Contact sheet">
+  {{ partial "film.html" (dict "photos" $view.photos "current" .id "tall" $view.tall) }}
+</section>
+{{- /* Without scripts nothing enlarges, so every photo is here at a good size. */}}
+<noscript>
+  <ol class="plates">
+    {{- range $view.photos }}
+    <li class="plate" id="{{ .id }}">
+      {{ partial "plate.html" (dict "large" .large "alt" .alt "sizes" "(min-width: 64rem) 60vw, 94vw") }}
+      <p class="cap__frame num">{{ .place }}</p>
+      {{- with .caption }}
+      <p>{{ . }}</p>
+      {{- end }}
+    </li>
+    {{- end }}
+  </ol>
+</noscript>
+{{- end }}
+<section class="about about--series" aria-label="About this series"{{ if not $view.first }} id="sheet"{{ end }}>
+  {{- with .Content }}
+  <div class="prose">{{ . }}</div>
+  {{- end }}
+  {{- with $view.facts }}
+  <dl class="facts num">
+    {{- range . }}
+    <div><dt>{{ .name }}</dt><dd>{{ .value }}</dd></div>
+    {{- end }}
+  </dl>
+  {{- end }}
+</section>
+{{- with $view.others }}
+<nav class="others" aria-label="Other series">
+  {{- range . }}
+  <a href="{{ .series.path }}">
+    <span class="frame">
+      {{- with partial "photos/small.html" .series.cover }}<img src="{{ .src }}" srcset="{{ .srcset }}" sizes="(min-width: 48rem) 14rem, 45vw" width="{{ .width }}" height="{{ .height }}" alt="" loading="lazy" decoding="async" />{{ end -}}
+    </span>
+    <span><span class="others__name">{{ .series.title }}</span><span class="others__label">{{ .label }}</span></span>
+  </a>
+  {{- end }}
+</nav>
+{{- end }}
+{{ end }}

@@ -1,0 +1,7 @@
+{{- /* The share of a frame's width that a photo covers, times `by`, with three
+decimals at most. Photos are never cropped, so a portrait photo covers only part
+of the width, and saying so in `sizes` lets the browser fetch a smaller file.
+
+  partial "shapes/share.html" (dict "photo" $photo "frame" 1.5 "by" 16) */ -}}
+{{- $share := math.Min 1 (div (div (float .photo.width) .photo.height) .frame) -}}
+{{- return replaceRE `\.?0+$` "" (printf "%.3f" (mul $share (.by | default 1))) -}}

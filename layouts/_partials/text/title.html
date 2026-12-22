@@ -1,0 +1,6 @@
+{{- /* A page's title, or a name made from its file name.
+
+  partial "text/title.html" $page */ -}}
+{{- $title := partial "text/plain.html" .Title -}}
+{{- if not $title }}{{ with trim (path.Base .Path) "/-_. " }}{{ $title = humanize . }}{{ end }}{{ end -}}
+{{- return $title -}}

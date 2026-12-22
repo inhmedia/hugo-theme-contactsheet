@@ -1,0 +1,12 @@
+{{- /* What a file is, by its name: "photo" for one the theme can use, "other"
+for a picture it can't, such as a HEIC or a raw camera file, and "" for anything
+else.
+
+  partial "photos/kind.html" $name */ -}}
+{{- $kind := "" -}}
+{{- if findRE `(?i)\.(jpe?g|png|webp)$` . 1 -}}
+  {{- $kind = "photo" -}}
+{{- else if findRE `(?i)\.(avif|hei[cf]|hif|tiff?|gif|jfif|jpe|bmp|jxl|jp2|psd|thm|mpo|3fr|ari|arw|bay|cap|cr2|cr3|crw|dcr|dcs|dng|drf|eip|erf|fff|gpr|iiq|k25|kdc|mdc|mef|mos|mrw|nef|nrw|orf|ori|pef|ptx|pxn|r3d|raf|raw|rw2|rwl|rwz|sr2|srf|srw|x3f)$` . 1 -}}
+  {{- $kind = "other" -}}
+{{- end -}}
+{{- return $kind -}}

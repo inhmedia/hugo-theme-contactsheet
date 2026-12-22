@@ -1,0 +1,2 @@
+{{- /* The sizes for the enlarged frame, and for a photo in the text of a page. */ -}}
+{{- return partialCached "photos/picture.html" (dict "photo" . "sizes" (slice 480 800 1200 1800)) "large" .key -}}

@@ -1,0 +1,122 @@
+# Contactsheet example site: Juno Aldaine, a fictional photographer. Copy this
+# file to your site's folder as a starting point. The settings before [params]
+# have to be in your own hugo.toml, because Hugo doesn't take them from a theme.
+# To run the example from inside the theme folder:
+#   hugo server --source exampleSite --themesDir ../..
+
+baseURL = "https://junoaldaine.example/"
+# The name of the site, shown large on the home page.
+title = "Juno Aldaine"
+theme = "contactsheet"
+# The footer line and the notice attached to every photo. {year} becomes the
+# current year.
+copyright = "© {year} Juno Aldaine"
+
+# The theme writes robots.txt from its own template.
+enableRobotsTXT = true
+
+# The theme has no pages for tags and categories.
+disableKinds = ["taxonomy", "term"]
+
+# Shows a series or page whose date is still to come. Remove this to have Hugo
+# leave it out of every build before that date.
+buildFuture = true
+
+# A feed at /rss.xml and llms.txt, both from the home page.
+[outputs]
+  home = ["html", "rss", "llms"]
+  section = ["html"]
+
+# KEEP THIS. Without it, Hugo publishes every photo you put beside a page as it
+# is, with the place and the camera's serial number that phones and cameras
+# write into it. With it, only the resized copies are published.
+[cascade.build]
+  publishResources = false
+
+# Keeps the place out of the notes Hugo makes about each photo in resources/.
+[imaging.exif]
+  disableDate = true
+  disableLatLong = true
+  includeFields = "^Orientation$"
+
+[params]
+  # The language tag for <html lang> and sharing cards, e.g. "en-GB".
+  locale = "en-US"
+  # The line under the name.
+  tagline = "Mostly black and white photographs of buildings, water and still life."
+  # Meta description for pages that have none, 160 characters or fewer.
+  description = "Photographs of buildings, water and still life by Juno Aldaine, shown as contact sheets with the finals circled. Prints in editions of 15."
+  # Set to false to remove "Theme: Contactsheet by PixelRaider" from the footer.
+  credit = true
+
+  # The photographer. Search engines and Google Images show this name as the
+  # creator of every photo.
+  [params.author]
+    name = "Juno Aldaine"
+    roles = ["Photographer"]
+
+  [params.film]
+    # Printed on the edge of the film. A series can set its own.
+    edgeText = "LUMEN 400"
+    # The line above the strips, beside the drawn circle. Hidden when no photo
+    # is circled.
+    key = "Circled frames are the finals. Pick any frame to enlarge it."
+
+  [params.home]
+    # One large sentence after the contact sheet.
+    lead = "I show the full strip for each series, including the frames I didn’t pick."
+
+  # Short blocks of text beside it. href makes the title a link. contact adds
+  # your email address, or a link to the contact form, after the text.
+  [[params.home.notes]]
+    title = "Prints"
+    text = "Silver gelatin and chromogenic, in editions of 15. The price is $240 for 11 by 14 inches and $410 for 16 by 20."
+    href = "/prints/"
+  [[params.home.notes]]
+    title = "Commissions"
+    text = "I take architecture and still life commissions."
+    contact = true
+
+  [params.contact]
+    # Shown on the contact page and in notes.
+    email = "studio@junoaldaine.example"
+    # The address your form provider gives you (Formspree, Basin and others).
+    # When set, the contact page shows a form that posts there.
+    form = ""
+
+  # Your licensing terms. Google Images links to this page from each photo.
+  # Remove the block if you have none.
+  [params.licensePage]
+    label = "Licensing"
+    href = "/licensing/"
+
+  # The picture for pages that have none of their own when they're shared, and
+  # its alt text. Shared links show it best at 1200 by 630. One in assets/ gets a
+  # copy without the place and the camera; one in static/ is used as it is.
+  [params.defaultImage]
+    src = "/og-default.png"
+    alt = "Strips of film with five frames circled in red"
+
+  # Your profiles elsewhere: footer links, and sameAs in the structured data.
+  # [[params.social]]
+  #   label = "Mastodon"
+  #   href = "https://example.social/@juno"
+
+# The links under the name.
+[menus]
+  [[menus.main]]
+    name = "Work"
+    url = "/#sheet"
+    weight = 10
+  [[menus.main]]
+    name = "Prints"
+    pageRef = "/prints"
+    weight = 20
+  [[menus.main]]
+    name = "About"
+    pageRef = "/about"
+    weight = 30
+  [[menus.main]]
+    name = "Contact"
+    pageRef = "/contact"
+    weight = 40

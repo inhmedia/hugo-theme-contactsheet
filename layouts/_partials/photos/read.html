@@ -1,0 +1,6 @@
+{{- /* A photo read from its folder, for one that Hugo doesn't offer under its own
+name: a photo in a draft, or one that front matter renames. Reading it doesn't
+publish it. The new name has nothing in it that an address can't have.
+
+  partial "photos/read.html" "content/work/arcade/arcade-9.jpg" */ -}}
+{{- return resources.FromString (partial "photos/name.html" .) (readFile .) -}}

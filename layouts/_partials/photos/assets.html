@@ -1,0 +1,22 @@
+{{- /* The pictures in assets/, by their names (see photos/kind.html), as { path,
+size, address }: path from the site's folder, size, and the address from the
+site's root that Hugo would publish the file at as it is. assets/ is the folder
+assetDir names, or the folders the settings mount as assets, which then take its
+place. Only folders inside the site's own folder are read.
+
+  partialCached "photos/assets.html" "assets" */ -}}
+{{- $roots := partialCached "photos/mounts.html" "assets" "assets" -}}
+{{- if not $roots -}}
+  {{- $dir := "assets" -}}
+  {{- range partial "photos/setting.html" "assetDir" }}{{ with .value }}{{ $dir = strings.Trim (strings.TrimPrefix "./" (replace (string .) "\\" "/")) "/" }}{{ end }}{{ end -}}
+  {{- $roots = slice (dict "source" $dir "target" "") -}}
+{{- end -}}
+{{- $out := slice -}}
+{{- range $root := $roots -}}
+  {{- if not (findRE `^(/|\.\.|[a-zA-Z]:)` $root.source 1) -}}
+    {{- range partial "photos/files.html" (dict "folder" $root.source "pictures" true) -}}
+      {{- $out = $out | append (merge . (dict "address" (path.Join "/" $root.target (strings.TrimPrefix (printf "%s/" $root.source) .path)))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

@@ -1,0 +1,13 @@
+{{- /* How a photo was held: the EXIF orientation, 1 to 8. A phone stores a photo
+as its sensor saw it, with this note on how to turn it. From 5 up, the width and
+height trade places. Hugo reads it with .Meta from 0.155.3 and .Exif before. It
+can't read the note in a WebP file.
+
+  partial "compat/turn.html" $image */ -}}
+{{- $turn := 1 -}}
+{{- if ge hugo.Version "0.155.3" -}}
+  {{- with try .Meta }}{{ with .Value }}{{ $turn = .Orientation }}{{ end }}{{ end -}}
+{{- else -}}
+  {{- with try .Exif }}{{ with .Value }}{{ $turn = .Tags.Orientation | default 1 }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return int $turn -}}

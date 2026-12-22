@@ -1,0 +1,9 @@
+{{- /* The site's content folder for this language, as messages name it:
+contentDir from the settings files, for the language or for the site, or
+"content".
+
+  partialCached "text/content.html" "content" */ -}}
+{{- $out := "content" -}}
+{{- range partial "photos/setting.html" "contentDir" }}{{ with .value }}{{ $out = string . }}{{ end }}{{ end -}}
+{{- range partial "photos/setting.html" (printf "languages.%s.contentDir" site.Language.Lang) }}{{ with .value }}{{ $out = string . }}{{ end }}{{ end -}}
+{{- return strings.Trim (strings.TrimPrefix "./" (replace $out "\\" "/")) "/" -}}

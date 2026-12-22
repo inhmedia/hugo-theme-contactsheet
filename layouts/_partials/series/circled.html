@@ -1,0 +1,22 @@
+{{- /* The same series, with one of the three drawn circles on each final. They
+take turns in page order, so no two neighbors look stamped, and a photo has the
+same circle on every page and in every build.
+
+  partial "series/circled.html" $series */ -}}
+{{- $at := 0 -}}
+{{- $out := slice -}}
+{{- range . -}}
+  {{- $photos := slice -}}
+  {{- $finals := slice -}}
+  {{- range .photos -}}
+    {{- $photo := . -}}
+    {{- if .final -}}
+      {{- $photo = merge . (dict "loop" (mod $at 3)) -}}
+      {{- $finals = $finals | append $photo -}}
+      {{- $at = add $at 1 -}}
+    {{- end -}}
+    {{- $photos = $photos | append $photo -}}
+  {{- end -}}
+  {{- $out = $out | append (merge . (dict "photos" $photos "finals" $finals)) -}}
+{{- end -}}
+{{- return $out -}}

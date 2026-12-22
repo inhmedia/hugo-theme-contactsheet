@@ -1,0 +1,9 @@
+{{- /* The folders of the themes and modules the site uses, from the site's folder,
+such as "themes/contactsheet", in the order Hugo uses them (see photos/deps.html).
+Only folders inside the site's own folder are given, because a template can't
+read others, such as a module's that Hugo downloads.
+
+  partialCached "photos/themes.html" "themes" */ -}}
+{{- $out := slice -}}
+{{- range partialCached "photos/deps.html" "deps" }}{{ if .inside }}{{ $out = $out | append .folder }}{{ end }}{{ end -}}
+{{- return uniq $out -}}

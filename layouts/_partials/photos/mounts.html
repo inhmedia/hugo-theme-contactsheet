@@ -1,0 +1,29 @@
+{{- /* The folders of the site that its settings mount as content, static files,
+layouts or assets, as { source, target }, with target from that root: "party"
+for content/party, "" for content/ itself. A mount takes the place of the
+folder Hugo would use by default. Hugo doesn't give templates its mounts, so
+this reads them from the settings files (see photos/config.html). Only folders
+inside the site's own folder are given, because a template can't read others.
+
+  partialCached "photos/mounts.html" "content" "content" */ -}}
+{{- $root := . -}}
+{{- $out := slice -}}
+{{- $all := slice -}}
+{{- range partial "photos/setting.html" "module.mounts" }}{{ if reflect.IsSlice .value }}{{ range .value }}{{ $all = $all | append . }}{{ end }}{{ end }}{{ end -}}
+{{- range $all -}}
+  {{- if reflect.IsMap . -}}
+    {{- $mount := dict -}}
+    {{- range $name, $value := . }}{{ $mount = merge $mount (dict (lower $name) $value) }}{{ end -}}
+    {{- $source := replace (string ($mount.source | default "")) "\\" "/" -}}
+    {{- /* A full path to a folder in the site's folder is that folder. */ -}}
+    {{- $project := printf "%s/" (strings.TrimRight "/" (replace hugo.WorkingDir "\\" "/")) -}}
+    {{- if hasPrefix $source $project }}{{ $source = strings.TrimPrefix $project $source }}{{ end -}}
+    {{- $target := strings.Trim (replace (string ($mount.target | default "")) "\\" "/") "/" -}}
+    {{- $inside := not (findRE `^(/|\.\.|[a-zA-Z]:)` $source 1) -}}
+    {{- $source = strings.Trim (strings.TrimPrefix "./" $source) "/" -}}
+    {{- if and $source $inside (or (eq $target $root) (hasPrefix $target (printf "%s/" $root))) -}}
+      {{- $out = $out | append (dict "source" $source "target" (strings.TrimPrefix "/" (strings.TrimPrefix $root $target))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

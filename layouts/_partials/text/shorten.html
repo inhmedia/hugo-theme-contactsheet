@@ -1,0 +1,11 @@
+{{- /* Text cut at a word to about `max` characters.
+
+  partial "text/shorten.html" (dict "text" $description "max" 160) */ -}}
+{{- $text := .text -}}
+{{- if gt (strings.RuneCount $text) .max -}}
+  {{- $cut := substr $text 0 (sub .max 1) -}}
+  {{- $word := replaceRE "^(.*) [^ ]*$" "$1" $cut -}}
+  {{- if eq $word $cut }}{{ $word = substr $cut 0 (sub (strings.RuneCount $cut) 1) }}{{ end -}}
+  {{- $text = printf "%s…" (replaceRE "[,;:.\\s]+$" "" $word) -}}
+{{- end -}}
+{{- return $text -}}

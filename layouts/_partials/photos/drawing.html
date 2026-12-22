@@ -1,0 +1,11 @@
+{{- /* Whether a file beside a page or in assets/ is an SVG, which Hugo publishes
+as it is when a page shows it or links to it: by its kind, or by the endings of
+its kind, .svg or .svgz, since a site's settings can give either another kind.
+Hugo takes the kind from the file's own name. .Name can be another, from front
+matter, so it isn't used.
+
+  partial "photos/drawing.html" $resource */ -}}
+{{- $type := "" -}}
+{{- $suffixes := slice -}}
+{{- with .MediaType }}{{ $type = .Type }}{{ $suffixes = .Suffixes }}{{ end -}}
+{{- return or (eq $type "image/svg+xml") (gt (len (intersect $suffixes (slice "svg" "svgz"))) 0) -}}

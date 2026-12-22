@@ -1,0 +1,6 @@
+{{- /* A name for a copy of a photo that any address can have. The number keeps
+two photos apart.
+
+  partial "photos/name.html" "content/work/arcade/100% done.jpg" */ -}}
+{{- $name := path.Base . -}}
+{{- return printf "photos/%s-%s%s" (trim (replaceRE `[^\p{L}\p{N}]+` "-" (path.BaseName $name)) "-") (hash.XxHash .) (lower (path.Ext $name)) -}}

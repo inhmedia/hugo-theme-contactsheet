@@ -1,0 +1,111 @@
+{{- /* Title, description, robots, canonical address, Open Graph, Twitter card, the
+feed, the license, and one JSON-LD graph whose nodes link to each other: WebSite,
+Person and the page. Each photo on the film is an ImageObject that names its
+creator, credit, copyright and license.
+
+  partial "seo.html" (dict "page" . "view" $view) */ -}}
+{{- $page := .page -}}
+{{- $view := .view -}}
+{{- $site := partialCached "settings.html" $page -}}
+{{- $home := site.Home.Permalink -}}
+{{- $person := dict "@id" (printf "%s#person" $home) -}}
+{{- $feed := printf "%srss.xml" $home -}}
+{{- $license := "" -}}
+{{- with $site.license }}{{ $license = partial "absolute.html" .href }}{{ end -}}
+
+{{- $title := $view.title -}}
+{{- if and $site.title (not (hasPrefix $title $site.title)) }}{{ $title = printf "%s | %s" $title $site.title }}{{ end -}}
+{{- if gt (strings.RuneCount $title) 60 }}{{ $title = partial "text/shorten.html" (dict "text" $view.title "max" 60) }}{{ end -}}
+{{- $description := $view.description | default (partial "text/excerpt.html" $page.RawContent) | default $site.description | default $view.title -}}
+{{- $description = partial "text/shorten.html" (dict "text" $description "max" 160) -}}
+
+{{- /* The picture for sharing: the series' card, the page's photo, or the site's own. */ -}}
+{{- $share := false -}}
+{{- $alt := "" -}}
+{{- with $view.work }}{{ if .cover }}{{ $alt = .cover.alt }}{{ $share = partialCached "photos/card.html" (dict "photo" .cover "id" .id) .id }}{{ end }}{{ end -}}
+{{- with $view.image }}{{ $alt = .alt }}{{ $share = partialCached "photos/jpeg.html" . .key }}{{ end -}}
+{{- if not $share }}{{ with partialCached "photos/shared.html" $page "shared" }}{{ $alt = $site.image.alt }}{{ $share = . }}{{ end }}{{ end -}}
+<title>{{ $title }}</title>
+<meta name="description" content="{{ $description }}" />
+{{- if $view.noindex }}
+<meta name="robots" content="noindex" />
+{{- end }}
+{{- if $view.canonical }}
+<link rel="canonical" href="{{ $view.url }}" />
+{{- end }}
+{{- with $site.author }}
+<meta name="author" content="{{ . }}" />
+{{- end }}
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="{{ $site.title }}" />
+<meta property="og:title" content="{{ $view.title }}" />
+<meta property="og:description" content="{{ $description }}" />
+{{- if $view.canonical }}
+<meta property="og:url" content="{{ $view.url }}" />
+{{- end }}
+<meta property="og:locale" content="{{ replace $site.locale "-" "_" }}" />
+{{- with $share }}
+<meta property="og:image" content="{{ .url }}" />
+{{- if .width }}
+<meta property="og:image:width" content="{{ .width }}" />
+<meta property="og:image:height" content="{{ .height }}" />
+{{- end }}
+{{- with $alt }}
+<meta property="og:image:alt" content="{{ . }}" />
+{{- end }}
+{{- end }}
+<meta name="twitter:card" content="{{ cond (eq $share false) "summary" "summary_large_image" }}" />
+<meta name="twitter:title" content="{{ $view.title }}" />
+<meta name="twitter:description" content="{{ $description }}" />
+{{- with $share }}
+<meta name="twitter:image" content="{{ .url }}" />
+{{- with $alt }}
+<meta name="twitter:image:alt" content="{{ . }}" />
+{{- end }}
+{{- end }}
+<link rel="alternate" type="application/rss+xml" title="{{ $site.title }}: new series" href="{{ $feed }}" />
+{{- with $license }}
+<link rel="license" href="{{ . }}" />
+{{- end }}
+
+{{- $website := dict "@type" "WebSite" "@id" (printf "%s#website" $home) "url" $home "name" $site.title "inLanguage" $site.locale "publisher" $person -}}
+{{- with $site.description }}{{ $website = merge $website (dict "description" .) }}{{ end -}}
+{{- $author := merge $person (dict "@type" "Person" "name" $site.author "url" $home) -}}
+{{- with $site.roles }}{{ $author = merge $author (dict "jobTitle" (delimit . ", ")) }}{{ end -}}
+{{- with $site.email }}{{ $author = merge $author (dict "email" .) }}{{ end -}}
+{{- $profiles := slice -}}
+{{- range $site.social }}{{ if findRE `(?i)^https?://` (string .href) 1 }}{{ $profiles = $profiles | append (string .href) }}{{ end }}{{ end -}}
+{{- with $profiles }}{{ $author = merge $author (dict "sameAs" .) }}{{ end -}}
+{{- $node := dict "@type" $view.type "@id" (printf "%s#webpage" $view.url) "url" $view.url "name" $view.title "description" $description "inLanguage" $site.locale "isPartOf" (dict "@id" (printf "%s#website" $home)) -}}
+{{- with $share }}{{ $node = merge $node (dict "primaryImageOfPage" (dict "@type" "ImageObject" "url" .url)) }}{{ end -}}
+{{- if eq $view.type "AboutPage" }}{{ $node = merge $node (dict "mainEntity" $person) }}{{ end -}}
+{{- with $view.series -}}
+  {{- $parts := slice -}}
+  {{- range . }}{{ $parts = $parts | append (dict "@type" "ImageGallery" "@id" (printf "%s#webpage" .url) "url" .url "name" .title) }}{{ end -}}
+  {{- $node = merge $node (dict "hasPart" $parts) -}}
+{{- end -}}
+{{- $photos := slice -}}
+{{- range $view.photos -}}
+  {{- $photo := dict "@type" "ImageObject" "@id" .url "url" .url "contentUrl" (partial "absolute.html" .large.src) "width" .large.width "height" .large.height "name" (printf "%s, frame %d" .title .number) "description" .alt "creator" $person "creditText" $site.author -}}
+  {{- with .caption }}{{ $photo = merge $photo (dict "caption" .) }}{{ end -}}
+  {{- with $site.copyright }}{{ $photo = merge $photo (dict "copyrightNotice" .) }}{{ end -}}
+  {{- with $license }}{{ $photo = merge $photo (dict "license" . "acquireLicensePage" .) }}{{ end -}}
+  {{- $photos = $photos | append $photo -}}
+{{- end -}}
+{{- with $view.work -}}
+  {{- $images := slice -}}
+  {{- range $photos }}{{ $images = $images | append (dict "@id" (index . "@id")) }}{{ end -}}
+  {{- $node = merge $node (dict "creator" $person "image" $images) -}}
+  {{- if .dated }}{{ $node = merge $node (dict "datePublished" (.page.Date.Format "2006-01-02T15:04:05.000Z07:00")) }}{{ end -}}
+{{- end -}}
+{{- $graph := slice $website $author -}}
+{{- with $view.crumbs -}}
+  {{- $id := dict "@id" (printf "%s#breadcrumb" $view.url) -}}
+  {{- $items := slice -}}
+  {{- range $index, $crumb := . }}{{ $items = $items | append (dict "@type" "ListItem" "position" (add $index 1) "name" .name "item" .url) }}{{ end -}}
+  {{- $graph = $graph | append (merge $node (dict "breadcrumb" $id)) (merge $id (dict "@type" "BreadcrumbList" "itemListElement" $items)) -}}
+{{- else -}}
+  {{- $graph = $graph | append $node -}}
+{{- end -}}
+{{- range $photos }}{{ $graph = $graph | append . }}{{ end }}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" $graph | jsonify | safeJS }}</script>

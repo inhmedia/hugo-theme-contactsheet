@@ -1,0 +1,6 @@
+{{- /* Photos together with their picture files.
+
+  partial "photos/shown.html" $photos */ -}}
+{{- $out := slice -}}
+{{- range . }}{{ $out = $out | append (merge . (dict "small" (partial "photos/small.html" .) "large" (partial "photos/large.html" .))) }}{{ end -}}
+{{- return $out -}}

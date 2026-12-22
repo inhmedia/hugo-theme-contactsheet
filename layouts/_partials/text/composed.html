@@ -1,0 +1,32 @@
+{{- /* A file name with each accent joined to its letter, and without a leading
+"./". An accent can be stored in two ways that look the same, and macOS and an
+editor often differ.
+
+  partial "text/composed.html" $file */ -}}
+{{- $name := strings.TrimPrefix "./" . -}}
+{{- if findRE `[\x{0300}-\x{036f}]` $name 1 -}}
+  {{- $table := slice
+    (dict "mark" "\u0300" "from" "AEIOUNaeioun" "to" "ÀÈÌÒÙǸàèìòùǹ")
+    (dict "mark" "\u0301" "from" "AEIOUYCLNRSZGaeiouyclnrszg" "to" "ÁÉÍÓÚÝĆĹŃŔŚŹǴáéíóúýćĺńŕśźǵ")
+    (dict "mark" "\u0302" "from" "AEIOUCGHJSWYaeioucghjswy" "to" "ÂÊÎÔÛĈĜĤĴŜŴŶâêîôûĉĝĥĵŝŵŷ")
+    (dict "mark" "\u0303" "from" "AINOUainou" "to" "ÃĨÑÕŨãĩñõũ")
+    (dict "mark" "\u0304" "from" "AEIOUaeiou" "to" "ĀĒĪŌŪāēīōū")
+    (dict "mark" "\u0306" "from" "AEGIOUaegiou" "to" "ĂĔĞĬŎŬăĕğĭŏŭ")
+    (dict "mark" "\u0307" "from" "CEGIZcegz" "to" "ĊĖĠİŻċėġż")
+    (dict "mark" "\u0308" "from" "AEIOUYaeiouy" "to" "ÄËÏÖÜŸäëïöüÿ")
+    (dict "mark" "\u030a" "from" "AUau" "to" "ÅŮåů")
+    (dict "mark" "\u030b" "from" "OUou" "to" "ŐŰőű")
+    (dict "mark" "\u030c" "from" "CDENRSTZcdenrstz" "to" "ČĎĚŇŘŠŤŽčďěňřšťž")
+    (dict "mark" "\u0326" "from" "STst" "to" "ȘȚșț")
+    (dict "mark" "\u0327" "from" "CGKLNRSTcgklnrst" "to" "ÇĢĶĻŅŖŞŢçģķļņŗşţ")
+    (dict "mark" "\u0328" "from" "AEIUaeiu" "to" "ĄĘĮŲąęįų")
+  -}}
+  {{- range $table -}}
+    {{- if in $name .mark -}}
+      {{- $mark := .mark -}}
+      {{- $to := split .to "" -}}
+      {{- range $i, $letter := split .from "" }}{{ $name = replace $name (printf "%s%s" $letter $mark) (index $to $i) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $name -}}

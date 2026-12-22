@@ -1,0 +1,8 @@
+{{- /* A list of links, each with a line beside it.
+
+  partial "index.html" (slice (dict "href" "/work/arcade/" "title" "Arcade" "meta" "2026")) */ -}}
+<ul class="index">
+  {{- range . }}
+  <li><a href="{{ .href }}">{{ .title }}</a>{{ with .meta }} <span class="num">{{ . }}</span>{{ end }}</li>
+  {{- end }}
+</ul>

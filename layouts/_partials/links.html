@@ -1,0 +1,15 @@
+{{- /* A list of { label, href } from the config, without the entries that lack
+either or whose address isn't one to link to.
+
+  partial "links.html" site.Params.social */ -}}
+{{- $out := slice -}}
+{{- if reflect.IsSlice . -}}
+  {{- range . -}}
+    {{- if reflect.IsMap . -}}
+      {{- $label := partial "text/plain.html" .label -}}
+      {{- $href := partial "href.html" .href -}}
+      {{- if and $label $href }}{{ $out = $out | append (dict "label" $label "href" $href) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

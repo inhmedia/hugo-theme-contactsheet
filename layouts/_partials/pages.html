@@ -1,0 +1,7 @@
+{{- /* The standalone pages that lists and files for search engines can name: every
+page that isn't a series, has a title and isn't kept out of search. */ -}}
+{{- $out := slice -}}
+{{- range sort site.RegularPages "Path" -}}
+  {{- if and (ne .Section "work") (partial "text/plain.html" .Title) (not (partial "text/true.html" .Params.noindex)) }}{{ $out = $out | append . }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

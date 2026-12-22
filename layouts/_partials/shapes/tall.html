@@ -1,0 +1,7 @@
+{{- /* True when half the photos or more are portrait or square. The enlarged
+frame is then taller.
+
+  partial "shapes/tall.html" $photos */ -}}
+{{- $tall := 0 -}}
+{{- range . }}{{ if ge .height .width }}{{ $tall = add $tall 1 }}{{ end }}{{ end -}}
+{{- return and (gt (len .) 0) (ge (mul $tall 2) (len .)) -}}

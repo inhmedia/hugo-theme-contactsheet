@@ -1,0 +1,30 @@
+{{- /* A picture in the text with a caption:
+
+  {{< figure src="photo.jpg" alt="A pier" caption="At high tide" >}}
+
+It takes the place of Hugo's own figure shortcode, which publishes the original
+photo. title, attr, attrlink, link, target, rel and class work as they do there. A
+file name and an alt text on their own work too. */ -}}
+{{- $given := .Params -}}
+{{- if .IsNamedParams -}}
+  {{- $unused := slice -}}
+  {{- range $name, $_ := $given -}}
+    {{- if not (in (slice "src" "alt" "title" "caption" "attr" "attrlink" "link" "target" "rel" "class") $name) }}{{ $unused = $unused | append $name }}{{ end -}}
+  {{- end -}}
+  {{- with $unused }}{{ warnf "Contactsheet: %s has a figure with %s, which this theme doesn't use." (partial "text/file.html" $.Page) (partial "text/list.html" .) }}{{ end -}}
+{{- else -}}
+  {{- $given = dict "src" (.Get 0) "alt" (.Get 1) -}}
+{{- end -}}
+<figure class="plate{{ with $given.class }} {{ . }}{{ end }}">
+  {{- $image := partial "text/image.html" (dict "page" .Page "src" $given.src "alt" ($given.alt | default $given.caption | default "") "title" "") -}}
+  {{- $link := "" }}{{ with $given.link }}{{ $link = partial "text/link.html" (dict "page" $.Page "url" .) }}{{ end }}
+  {{ if $link }}<a href="{{ $link }}"{{ with $given.target }} target="{{ . }}"{{ end }}{{ with $given.rel }} rel="{{ . }}"{{ end }}>{{ $image }}</a>{{ else }}{{ $image }}{{ end }}
+  {{- if or $given.title $given.caption $given.attr }}
+  <figcaption>
+    {{- with $given.title }}<strong>{{ . }}</strong> {{ end }}
+    {{- with $given.caption }}{{ . | $.Page.RenderString }} {{ end }}
+    {{- with $given.attr }}{{ $attr := . }}{{ with $given.attrlink }}<a href="{{ partial "text/link.html" (dict "page" $.Page "url" .) }}">{{ $attr }}</a>{{ else }}{{ $attr }}{{ end }}{{ end -}}
+  </figcaption>
+  {{- end }}
+</figure>
+{{- /**/ -}}

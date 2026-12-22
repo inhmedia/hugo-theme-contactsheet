@@ -1,0 +1,32 @@
+{{- /* The path from the site's root that an address leads to, with its escapes
+undone and its accents joined, so addresses of one file compare equal: on a site
+at https://x.example/sub/, "/work/pier/café.jpg" for
+"https://x.example/sub/work/pier/caf%C3%A9.jpg?w=1" or "/sub/work/pier/caf%C3%A9.jpg".
+An address without a slash first is taken from the folder "from". "" for one on
+another site, or outside the site's root.
+
+  partial "photos/address.html" (dict "url" "caf%C3%A9.jpg" "from" "/work/pier") */ -}}
+{{- $url := index (split (index (split (htmlUnescape .url) "#") 0) "?") 0 -}}
+{{- $site := urls.Parse site.BaseURL -}}
+{{- $root := strings.TrimSuffix "/" $site.Path -}}
+{{- $out := "" -}}
+{{- $path := $url -}}
+{{- $absolute := true -}}
+{{- $host := findRESubmatch `^(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//([^/]*)(.*)$` $url 1 -}}
+{{- if $host -}}
+  {{- $path = cond (eq (lower (index $host 0 1)) (lower $site.Host)) (index $host 0 2) "" -}}
+{{- else if findRE `^[a-zA-Z][a-zA-Z0-9+.-]*:` $url 1 -}}
+  {{- $path = "" -}}
+{{- else if not (hasPrefix $url "/") -}}
+  {{- $absolute = false -}}
+{{- end -}}
+{{- with try (urls.Parse $path) }}{{ if not .Err }}{{ $path = .Value.Path }}{{ end }}{{ end -}}
+{{- if not $path -}}
+{{- else if not $absolute -}}
+  {{- $out = path.Join "/" .from $path -}}
+{{- else if not $root -}}
+  {{- $out = path.Clean $path -}}
+{{- else if hasPrefix $path (printf "%s/" $root) -}}
+  {{- $out = path.Clean (strings.TrimPrefix $root $path) -}}
+{{- end -}}
+{{- return partial "text/composed.html" $out -}}

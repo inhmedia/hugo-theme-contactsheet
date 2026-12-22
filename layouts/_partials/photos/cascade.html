@@ -1,0 +1,22 @@
+{{- /* What the cascade in the front matter of one page file gives the pages it
+reaches about the files beside them: "open" for a build without
+publishResources: false, "kept" for builds that all have it, and "" when its
+cascade has no build or the front matter can't be read. A cascade is one map or a
+list of them, each maybe for some pages only: all of them count here.
+
+  partial "photos/cascade.html" "content/work/_index.md" */ -}}
+{{- $out := "" -}}
+{{- with (partialCached "photos/matter.html" . .).params.cascade -}}
+  {{- range cond (reflect.IsMap .) (slice .) (cond (reflect.IsSlice .) . slice) -}}
+    {{- if reflect.IsMap . -}}
+      {{- range $name, $build := . -}}
+        {{- if in (slice "build" "_build") (lower $name) -}}
+          {{- $kept := "" -}}
+          {{- if reflect.IsMap $build }}{{ range $key, $value := $build }}{{ if eq (lower $key) "publishresources" }}{{ $kept = printf "%v" $value }}{{ end }}{{ end }}{{ end -}}
+          {{- if eq $kept "false" }}{{ if not $out }}{{ $out = "kept" }}{{ end }}{{ else }}{{ $out = "open" }}{{ end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

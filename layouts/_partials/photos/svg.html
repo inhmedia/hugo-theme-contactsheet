@@ -1,0 +1,22 @@
+{{- /* Stops the build for an SVG beside a page or in assets/ that a page shows or
+links to, when its metadata or a photo it holds says where it was taken or which
+camera took it, when it holds a photo the theme can't read, or when it's
+compressed, as a .svgz is, since Hugo publishes an SVG as it is. Returns whether
+it stopped, so the SVG is left off the site. Its text is read with .Content,
+which doesn't publish it.
+
+  partial "photos/svg.html" (dict "file" $resource "where" "content/about/index.md" "src" "map.svg" "verb" "shows") */ -}}
+{{- $said := partial "photos/bytes.html" (dict "data" .file.Content "named" "" "svg" true) -}}
+{{- $rebuild := partialCached "photos/rebuild.html" "rebuild" -}}
+{{- if eq $said.verdict "found" -}}
+  {{- if eq $said.svg "photo" -}}
+    {{- errorf "Contactsheet: %s %s %q, an SVG that holds a photo that says where it was taken or which camera took it, and Hugo would publish the SVG as it is. Put a copy of the photo without the place and the camera in it instead. %s" .where .verb .src $rebuild -}}
+  {{- else -}}
+    {{- errorf "Contactsheet: %s %s %q, an SVG whose metadata says where it was taken or which camera took it, and Hugo would publish the SVG as it is. Save it again without the metadata. %s" .where .verb .src $rebuild -}}
+  {{- end -}}
+{{- else if eq $said.svg "compressed" -}}
+  {{- errorf "Contactsheet: %s %s %q, a compressed SVG, which the theme can't look inside for the place or the camera, and Hugo would publish it as it is. Save it as a plain SVG, which the theme can read. %s" .where .verb .src $rebuild -}}
+{{- else if eq $said.verdict "unknown" -}}
+  {{- errorf "Contactsheet: %s %s %q, an SVG that holds a photo %s, so the theme can't check the photo for where it was taken or which camera took it, and Hugo would publish the SVG as it is. Save the photo again without metadata, or as a JPEG, which the theme can read, and put that in the SVG instead. %s" .where .verb .src $said.what $rebuild -}}
+{{- end -}}
+{{- return ne $said.verdict "" -}}

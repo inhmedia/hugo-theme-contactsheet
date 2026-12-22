@@ -1,0 +1,5 @@
+{{- with partial "text/link.html" (dict "page" .PageInner "url" .Destination) -}}
+<a href="{{ . }}"{{ with $.Title }} title="{{ . }}"{{ end }}>{{ $.Text }}</a>
+{{- else -}}
+{{ .Text }}
+{{- end -}}

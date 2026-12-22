@@ -1,0 +1,2 @@
+{{- /* The sizes for a frame on the film. */ -}}
+{{- return partialCached "photos/picture.html" (dict "photo" . "sizes" (slice 200 400 600)) "small" .key -}}

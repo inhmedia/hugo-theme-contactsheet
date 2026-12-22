@@ -1,0 +1,18 @@
+{{- /* The WebP sizes of a photo: src, srcset, width and height. No size is larger
+than the original. Call it through photos/small.html or photos/large.html.
+
+  partial "photos/picture.html" (dict "photo" $photo "sizes" (slice 200 400 600)) */ -}}
+{{- $photo := .photo -}}
+{{- $widths := slice -}}
+{{- range .sizes }}{{ $widths = $widths | append (int (math.Min . $photo.width)) }}{{ end -}}
+{{- $src := "" -}}
+{{- $set := slice -}}
+{{- $width := 0 -}}
+{{- range uniq $widths -}}
+  {{- $width = . -}}
+  {{- with partial "photos/copy.html" (dict "photo" $photo "how" (printf "resize %dx webp q80 Lanczos" .)) -}}
+    {{- $src = .RelPermalink -}}
+    {{- $set = $set | append (printf "%s %dw" $src $width) -}}
+  {{- end -}}
+{{- end -}}
+{{- return dict "src" $src "srcset" (delimit $set ", ") "width" $width "height" (int (math.Round (div (mul $width (float $photo.height)) $photo.width))) -}}

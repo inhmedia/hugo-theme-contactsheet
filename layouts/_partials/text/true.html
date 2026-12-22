@@ -1,0 +1,2 @@
+{{- /* Whether a switch in the front matter or config is on: true, quoted or not. */ -}}
+{{- return eq (lower (partial "text/word.html" .)) "true" -}}

@@ -1,0 +1,26 @@
+{{- /* The front matter of a page file, read from disk, for photos/page-file.html
+and photos/cascade.html: { params, read }. params is a map with each name in
+lower case, empty for a file without front matter or with front matter of Org's
+own kind, which can't hold a build. read is false when it can't be read.
+
+  partialCached "photos/matter.html" "content/Fête/index.es.md" "content/Fête/index.es.md" */ -}}
+{{- $text := readFile . -}}
+{{- $params := false -}}
+{{- $kind := "" -}}
+{{- $body := "" -}}
+{{- with findRESubmatch `(?s)\A\x{FEFF}?(---|\+\+\+)[ \t]*\r?\n(?:(.*?)\r?\n)?(?:---|\+\+\+)[ \t]*(?:\r?\n|\z)` $text 1 -}}
+  {{- $kind = cond (eq (index . 0 1) "---") "yaml" "toml" -}}
+  {{- $body = index . 0 2 -}}
+{{- else -}}
+  {{- with findRESubmatch `(?s)\A\x{FEFF}?(\{.*?\n\})[ \t]*(?:\r?\n|\z)` $text 1 }}{{ $kind = "json" }}{{ $body = index . 0 1 }}{{ end -}}
+{{- end -}}
+{{- if or (not $kind) (not (strings.TrimSpace $body)) -}}
+  {{- $params = dict -}}
+{{- else -}}
+  {{- with try (transform.Unmarshal (resources.FromString (printf "contactsheet/front-%s.%s" (hash.XxHash $body) $kind) $body)) -}}
+    {{- if and (not .Err) (reflect.IsMap .Value) }}{{ $params = .Value }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $lower := dict -}}
+{{- if reflect.IsMap $params }}{{ range $key, $value := $params }}{{ $lower = merge $lower (dict (lower $key) $value) }}{{ end }}{{ end -}}
+{{- return dict "params" $lower "read" (reflect.IsMap $params) -}}

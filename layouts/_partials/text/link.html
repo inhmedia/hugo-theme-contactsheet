@@ -1,0 +1,60 @@
+{{- /* The address for a link in the text of a page, or "" for one that can't work: a
+photo beside a page stays off the site, so a link to it would lead nowhere. Another
+file beside the page, such as a PDF, is published when a link names it. A link to
+a page can name its file, such as prints.md.
+
+  partial "text/link.html" (dict "page" $page "url" "prices.pdf") */ -}}
+{{- $url := strings.TrimSpace .url -}}
+{{- $out := $url -}}
+{{- if eq $url "contactsheet:probe" -}}
+  {{- /* photos/private.html checks that links go through here. */ -}}
+  {{- $out = "#contactsheet-link" -}}
+{{- else if or (hasPrefix $url "//") (findRE `^[^/?#]*:` $url 1) -}}
+  {{- $out = partial "href.html" $url -}}
+{{- else if and $url (not (hasPrefix $url "#")) -}}
+  {{- $name := $url -}}
+  {{- with try (urls.Parse $url) }}{{ with .Value }}{{ $name = .Path }}{{ end }}{{ end -}}
+  {{- $base := strings.TrimSuffix "/" site.Home.RelPermalink -}}
+  {{- $path := strings.TrimPrefix $base (cond (hasPrefix $name "/") $name (path.Join .page.RelPermalink $name)) -}}
+  {{- if hasPrefix $url "/" }}{{ $out = partial "href.html" $url }}{{ end -}}
+  {{- $where := partial "text/file.html" .page -}}
+  {{- $lost := partial "text/lost.html" $path -}}
+  {{- if eq (path.Ext $name) ".md" -}}
+    {{- $target := false -}}
+    {{- with try (.page.GetPage $name) }}{{ $target = .Value }}{{ end -}}
+    {{- if $target -}}
+      {{- $out = replaceRE `^[^?#]*` $target.RelPermalink $url -}}
+    {{- else -}}
+      {{- $folder := "/" -}}
+      {{- with .page.File }}{{ $folder = printf "/%s" (replace .Dir "\\" "/") }}{{ end -}}
+      {{- $lost = partial "text/lost.html" (replaceRE `(/_?index)?\.md$` "" (cond (hasPrefix $name "/") $name (path.Join $folder $name))) -}}
+    {{- end -}}
+  {{- else if partial "text/static.html" $path -}}
+    {{- /* Hugo publishes it as it is, and photos/private.html checks it. */ -}}
+  {{- else if not (and (not (path.Ext $name)) (site.GetPage $path)) -}}
+    {{- /* An address without a file extension that a page has is a link to the page. */ -}}
+    {{- $file := partial "photos/find.html" (dict "page" .page "name" (partial "text/composed.html" $name)) -}}
+    {{- if $file }}{{ if eq $file.ResourceType "page" }}{{ $file = false }}{{ end }}{{ end -}}
+    {{- $photo := partial "photos/kind.html" $name -}}
+    {{- $public := false -}}
+    {{- with $file -}}
+      {{- $public = partial "photos/public.html" . -}}
+      {{- if eq .ResourceType "image" }}{{ $photo = "photo" }}{{ end -}}
+    {{- end -}}
+    {{- if $public -}}
+      {{- if and (partial "photos/drawing.html" $file) (partial "photos/svg.html" (dict "file" $file "where" $where "src" $url "verb" "links to")) -}}
+        {{- $out = "" -}}
+      {{- else -}}
+        {{- $out = replaceRE `^[^?#]*` $file.RelPermalink $url -}}
+      {{- end -}}
+    {{- else if $photo -}}
+      {{- $out = "" -}}
+      {{- warnf "Contactsheet: %s links to %s, which isn't on the site. Show the photo in the text, or put a smaller copy without the place and the camera in static/ and link to that." $where $url -}}
+    {{- else if $file -}}
+      {{- $out = "" -}}
+      {{- warnf "Contactsheet: %s links to %s, a kind of file Hugo doesn't know, so it isn't on the site. Put it in static/ and link to that." $where $url -}}
+    {{- end -}}
+  {{- end -}}
+  {{- with $lost }}{{ warnf "Contactsheet: %s links to %s, but %s isn't on the site. Delete the draft line in it, or check that its date isn't in the future." $where $url . }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

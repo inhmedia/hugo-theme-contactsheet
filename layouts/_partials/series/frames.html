@@ -1,0 +1,113 @@
+{{- /* Turns the pictures beside a series into numbered frames, in the order of
+`photos` in its front matter, or of the file names without one. The build stops
+for a file that isn't there and for a listed photo without alt text.
+
+  partial "series/frames.html" (dict "page" $page "title" "Arcade" "id" "arcade" "first" 7) */ -}}
+{{- $advice := "Save it as a JPEG, with a name that ends in .jpg." -}}
+{{- $page := .page -}}
+{{- $title := .title -}}
+{{- $file := partial "text/file.html" $page -}}
+{{- $folder := path.Dir $file -}}
+
+{{- /* The pictures, by the names of their files. Those in folders inside this one
+aren't looked at. When front matter gives files other names, under `resources`,
+they're read from the folder. */ -}}
+{{- $found := newScratch -}}
+{{- $list := false -}}
+{{- if $page.Params.resources }}{{ with try (os.ReadDir $folder) }}{{ $list = .Value }}{{ end }}{{ end -}}
+{{- if $list -}}
+  {{- range $list }}{{ if not .IsDir }}{{ $found.SetInMap "all" .Name false }}{{ end }}{{ end -}}
+{{- else -}}
+  {{- range $page.Resources -}}
+    {{- if ne .ResourceType "page" }}{{ $found.SetInMap "all" (strings.TrimPrefix (printf "%s/" $page.Path) .Name) . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $images := newScratch -}}
+{{- $names := slice -}}
+{{- $others := slice -}}
+{{- range $real, $image := $found.Get "all" | default dict -}}
+  {{- $name := partial "text/composed.html" $real -}}
+  {{- $kind := partial "photos/kind.html" $name -}}
+  {{- if and $kind (not (in $name "/")) -}}
+    {{- if eq $kind "photo" -}}
+      {{- if not $image }}{{ $image = partial "photos/read.html" (printf "%s/%s" $folder $real) }}{{ end -}}
+      {{- $images.SetInMap "all" $name $image -}}
+      {{- $names = $names | append $name -}}
+    {{- else -}}
+      {{- $others = $others | append $name -}}
+      {{- warnf "Contactsheet: %s/%s can't be used. %s" $folder $name $advice -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $all := $images.Get "all" | default dict -}}
+
+{{- /* What the front matter lists. An empty list item counts as not there. */ -}}
+{{- $listed := slice -}}
+{{- $given := $page.Params.photos -}}
+{{- range cond (reflect.IsSlice $given) $given (slice $given) -}}
+  {{- $photo := dict "file" (partial "text/word.html" .) "alt" "" "caption" "" -}}
+  {{- if reflect.IsMap . }}{{ $photo = dict "file" (partial "text/word.html" .file) "alt" (partial "text/word.html" .alt) "caption" (partial "text/plain.html" .caption) }}{{ end -}}
+  {{- if $photo.file -}}
+    {{- $listed = $listed | append (merge $photo (dict "file" (partial "text/composed.html" $photo.file))) -}}
+  {{- else if or $photo.alt $photo.caption -}}
+    {{- errorf "Contactsheet: the series %q has a photo without a file name under photos in %s." $title $file -}}
+  {{- end -}}
+{{- end -}}
+{{- $finals := slice -}}
+{{- $given = $page.Params.finals -}}
+{{- range cond (reflect.IsSlice $given) $given (slice $given) -}}
+  {{- with partial "text/word.html" . }}{{ $finals = $finals | append (partial "text/composed.html" .) }}{{ end -}}
+{{- end -}}
+
+{{- if and $names (not $listed) -}}
+  {{- /* File names in the order a person expects: IMG_2 before IMG_10, and capitals don't matter. Numbers get zeros in
+  front. Hugo sorts by language rules, so the names are compared as codes. */ -}}
+  {{- $sorted := slice -}}
+  {{- range $names -}}
+    {{- $key := replaceRE `\.[^.]+$` "" . | lower | replaceRE `(\d+)` "00000000000000000000$1" | replaceRE `0*(\d{20})(\D|$)` "$1$2" -}}
+    {{- $sorted = $sorted | append (dict "file" . "key" (printf "%x00%x" $key .)) -}}
+  {{- end -}}
+  {{- range $index, $_ := sort $sorted "key" -}}
+    {{- $listed = $listed | append (dict "file" .file "alt" (printf "%s, frame %d" $title (add $.first $index)) "caption" "") -}}
+  {{- end -}}
+  {{- warnf "Contactsheet: the series %q has no alt text. List its photos under photos: in %s, each with a file and an alt." $title $file -}}
+{{- end -}}
+
+{{- /* Names every file that isn't there, with the one that was probably meant. */ -}}
+{{- $missing := slice -}}
+{{- if $names -}}
+  {{- range $finals }}{{ if not (index $all .) }}{{ $missing = $missing | append (dict "file" . "field" "finals") }}{{ end }}{{ end -}}
+  {{- range $listed }}{{ if not (index $all .file) }}{{ $missing = $missing | append (dict "file" .file "field" "photos") }}{{ end }}{{ end -}}
+{{- else if and $page.File (ne $page.BundleType "leaf") -}}
+  {{- errorf "Contactsheet: the series %q is a file of its own, %s. Move it to %s/index.md and put its photos beside it." $title $file (replaceRE `\.\w+$` "" $file) -}}
+{{- else -}}
+  {{- errorf "Contactsheet: the series %q has no photos. Put some in %s/, or set draft: true in %s." $title $folder $file -}}
+{{- end -}}
+{{- range $missing -}}
+  {{- $stem := lower (replaceRE `\.[^.]+$` "" .file) -}}
+  {{- $reason := printf "that file isn't in %s/." $folder -}}
+  {{- range $others }}{{ if eq (lower (replaceRE `\.[^.]+$` "" .)) $stem }}{{ $reason = printf "%s can't be used. %s" . $advice }}{{ end }}{{ end -}}
+  {{- range $names }}{{ if eq (lower (replaceRE `\.[^.]+$` "" .)) $stem }}{{ $reason = printf "the file is called %q." . }}{{ end }}{{ end -}}
+  {{- errorf "Contactsheet: the series %q lists %q in %s, but %s" $title .file .field $reason -}}
+{{- end -}}
+{{- $files := slice -}}
+{{- range $listed }}{{ $files = $files | append .file }}{{ end -}}
+{{- range $finals -}}
+  {{- if and (index $all .) (not (in $files .)) }}{{ errorf "Contactsheet: the series %q lists %q in finals, but not in photos." $title . }}{{ end -}}
+{{- end -}}
+
+{{- $frames := slice -}}
+{{- range $index, $entry := $listed -}}
+  {{- with index $all .file -}}
+    {{- $opened := partial "photos/open.html" (dict "image" . "key" (printf "%s/%s" $folder $entry.file) "name" (printf "%s/%s" $folder $entry.file)) -}}
+    {{- if not $opened -}}
+      {{- errorf "Contactsheet: the series %q can't use %q. %s" $title $entry.file (partial "photos/refuse.html" $entry.file) -}}
+    {{- else if not $entry.alt -}}
+      {{- errorf "Contactsheet: the series %q has no alt text for %q. Add alt: to that photo in %s." $title $entry.file $file -}}
+    {{- else -}}
+      {{- $number := add $.first $index -}}
+      {{- $frames = $frames | append (merge $opened (dict "number" $number "id" (printf "%s-%d" $.id $number) "alt" $entry.alt "caption" $entry.caption "final" (in $finals $entry.file))) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $frames -}}

@@ -1,0 +1,18 @@
+{{- /* A value from the config or front matter as text, whatever type it was
+written as: a number prints as a number, a list as "a, b", a date as
+2026-02-14. Text keeps the spaces around it. A blank value, or a table where
+text belongs, is "".
+
+  partial "text/plain.html" .Params.roll */ -}}
+{{- $out := "" -}}
+{{- if reflect.IsSlice . -}}
+  {{- $parts := slice -}}
+  {{- range . }}{{ with partial "text/plain.html" . }}{{ $parts = $parts | append . }}{{ end }}{{ end -}}
+  {{- $out = delimit $parts ", " -}}
+{{- else if eq (printf "%T" .) "time.Time" -}}
+  {{- $out = .Format "2006-01-02" -}}
+{{- else if and (ne . nil) (not (reflect.IsMap .)) -}}
+  {{- $out = printf "%v" . -}}
+  {{- if not (strings.TrimSpace $out) }}{{ $out = "" }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

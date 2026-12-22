@@ -1,0 +1,24 @@
+{{- /* Every value of a setting in the settings files, as photos/config.html reads
+them, in the order Hugo reads them, each as { value }: append would take a list
+apart. Hugo doesn't mind the case of a setting's name, so neither does this. A
+file saved with a byte order mark can have it on its first name. Given a dict
+with a theme's folder, it reads that theme's settings.
+
+  partial "photos/setting.html" "markup.goldmark.renderHooks.image.useEmbedded"
+  partial "photos/setting.html" (dict "key" "module.imports" "folder" "themes/mine") */ -}}
+{{- $key := . -}}
+{{- $folder := "." -}}
+{{- if reflect.IsMap . }}{{ $key = .key }}{{ $folder = .folder }}{{ end -}}
+{{- $out := slice -}}
+{{- $keys := split (lower $key) "." -}}
+{{- range partialCached "photos/config.html" $folder (printf "config %s" $folder) -}}
+  {{- $value := . -}}
+  {{- range $keys -}}
+    {{- $key := . -}}
+    {{- $next := false -}}
+    {{- if reflect.IsMap $value }}{{ range $name, $inner := $value }}{{ if eq (lower (strings.TrimPrefix "\ufeff" $name)) $key }}{{ $next = $inner }}{{ end }}{{ end }}{{ end -}}
+    {{- $value = $next -}}
+  {{- end -}}
+  {{- if ne $value false }}{{ $out = $out | append (dict "value" $value) }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

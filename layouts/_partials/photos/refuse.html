@@ -1,0 +1,8 @@
+{{- /* What's wrong with a picture that can't be used, by its name.
+
+  partial "photos/refuse.html" "arcade-9.heic" */ -}}
+{{- $out := "Save it as a JPEG, with a name that ends in .jpg." -}}
+{{- if eq (partial "photos/kind.html" .) "photo" -}}
+  {{- $out = "It isn't a JPEG, PNG or WebP photo inside. A HEIC photo from an iPhone stays HEIC when it's renamed, so export it as a JPEG." -}}
+{{- end -}}
+{{- return $out -}}

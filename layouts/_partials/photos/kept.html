@@ -1,0 +1,12 @@
+{{- /* Whether Hugo keeps the files beside a page private. Front matter can have
+its own "build", or "_build" as it was called before, and either one replaces what
+hugo.toml says.
+
+  partial "photos/kept.html" $page */ -}}
+{{- $kept := true -}}
+{{- $builds := slice (.Params.build | default dict) -}}
+{{- if isset .Params "_build" }}{{ $builds = $builds | append (index .Params "_build" | default dict) }}{{ end -}}
+{{- range $builds -}}
+  {{- if not (and (reflect.IsMap .) (eq (printf "%v" (index . "publishresources")) "false")) }}{{ $kept = false }}{{ end -}}
+{{- end -}}
+{{- return $kept -}}

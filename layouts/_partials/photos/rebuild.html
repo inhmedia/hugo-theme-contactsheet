@@ -1,0 +1,9 @@
+{{- /* The last words of every stop for a photo that may already be in the folder
+Hugo builds into, because Hugo adds to that folder and never empties it. A
+folder given with -d or --destination isn't seen, so without a publishDir the
+words say so.
+
+  partialCached "photos/rebuild.html" "rebuild" */ -}}
+{{- $out := "Then delete the folder Hugo builds into (public/ unless you changed it) and build again." -}}
+{{- with (partialCached "photos/out.html" "out").set }}{{ $out = printf "Then delete %s/, the folder Hugo builds into, and build again." . }}{{ end -}}
+{{- return $out -}}

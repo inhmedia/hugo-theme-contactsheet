@@ -1,0 +1,59 @@
+{{- /* The enlarged frame, a strip for each series, and the introduction. A series
+with more than six photos shows six of them and continues on its own page. */ -}}
+{{ define "main" }}
+{{- $view := partialCached "view.html" . .RelPermalink -}}
+{{- $site := partialCached "settings.html" . -}}
+<div class="view">
+  {{ partial "who.html" (dict "page" . "text" $site.tagline) }}
+  {{ if $view.first -}}
+  {{ partial "stage.html" (dict "photos" $view.photos "current" $view.first "tall" $view.tall) }}
+  {{- else -}}
+  <p class="empty" id="sheet">No series yet. Add a folder with an index.md and its photos to content/work/.</p>
+  {{- end }}
+</div>
+{{- if $view.first }}
+<section class="sheet" id="sheet" aria-label="Contact sheet">
+  {{- if and $view.first.final $site.key }}
+  <p class="sheet__key"><svg viewBox="0 0 100 66" aria-hidden="true"><path d="M20 12C52-4 98 8 94 36S40 70 14 52 8 16 44 8"></path></svg>{{ $site.key }}</p>
+  {{- end }}
+  {{- range $view.rolls }}
+  <section class="roll">
+    <div class="roll__name">
+      <h2 style="--letters: {{ partial "shapes/letters.html" .series.title }}"><a href="{{ .series.path }}">{{ .series.title }}</a></h2>
+      <p class="roll__meta num">{{ .series.meta }}</p>
+      {{- if gt (len .series.photos) (len .photos) }}
+      <p class="roll__more"><a href="{{ .series.path }}">All {{ len .series.photos }} frames</a></p>
+      {{- end }}
+    </div>
+    {{ partial "film.html" (dict "photos" .photos "current" $view.first.id "tall" $view.tall) }}
+  </section>
+  {{- end }}
+</section>
+{{- end }}
+{{- if or $site.lead $site.notes }}
+<section class="about" id="about">
+  {{- with $site.lead }}
+  <p class="about__lead">{{ . }}</p>
+  {{- end }}
+  {{- with $site.notes }}
+  <div class="about__side">
+    {{- range . }}
+    <div>
+      <h2>{{ if .href }}<a href="{{ .href }}">{{ .title }}</a>{{ else }}{{ .title }}{{ end }}</h2>
+      <p>{{ .text }}
+        {{- if .contact -}}
+          {{- if $site.email }} Write to <a href="mailto:{{ $site.email }}">{{ $site.email }}</a>.
+          {{- else if $site.form -}}
+            {{- $page := false -}}
+            {{- range site.RegularPages }}{{ if and (not $page) (ne .Section "work") (partial "text/true.html" .Params.contact) }}{{ $page = . }}{{ end }}{{ end -}}
+            {{- with $page }} <a href="{{ .RelPermalink }}">Write to me</a>.{{ end -}}
+          {{- end -}}
+        {{- end -}}
+      </p>
+    </div>
+    {{- end }}
+  </div>
+  {{- end }}
+</section>
+{{- end }}
+{{ end }}

@@ -1,0 +1,108 @@
+{{- /* The site's settings from hugo.toml, each as the type the templates
+expect. One that's missing, blank or of another type counts as empty. Call it
+through partialCached.
+
+  partialCached "settings.html" . */ -}}
+{{- $params := site.Params -}}
+{{- $table := dict -}}
+{{- range slice "author" "film" "home" "contact" "licensepage" "defaultimage" -}}
+  {{- $value := index $params . -}}
+  {{- $table = merge $table (dict . (cond (reflect.IsMap $value) $value dict)) -}}
+{{- end -}}
+{{- $roles := slice -}}
+{{- $given := $table.author.roles -}}
+{{- range cond (reflect.IsSlice $given) $given (slice $given) }}{{ with partial "text/plain.html" . }}{{ $roles = $roles | append . }}{{ end }}{{ end -}}
+{{- $notes := slice -}}
+{{- if reflect.IsSlice $table.home.notes -}}
+  {{- range $table.home.notes -}}
+    {{- if reflect.IsMap . -}}
+      {{- $note := dict "title" (partial "text/plain.html" .title) "text" (partial "text/plain.html" .text) "href" (partial "href.html" .href) "given" .href "contact" (partial "text/true.html" .contact) -}}
+      {{- if and $note.title $note.text }}{{ $notes = $notes | append $note }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $nav := slice -}}
+{{- $links := slice -}}
+{{- range $entry := site.Menus.main -}}
+  {{- $href := partial "href.html" .URL -}}
+  {{- $address := .PageRef | default .URL -}}
+  {{- if and .Name $href -}}
+    {{- $nav = $nav | append (dict "label" .Name "href" $href) -}}
+  {{- else if and .Name .PageRef (not (partial "text/lost.html" .PageRef)) -}}
+    {{- warnf "Contactsheet: the menu link %q leads to %s, but the site has no such page, so it was left out." .Name .PageRef -}}
+  {{- end -}}
+  {{- $links = $links | append (dict "label" .Name "address" $address) -}}
+  {{- range .Children -}}
+    {{- warnf "Contactsheet: the menu link %q is under %q. This theme's menu has one level, so it was left out." .Name $entry.Name -}}
+  {{- end -}}
+{{- end -}}
+{{- $license := false -}}
+{{- with partial "links.html" (slice $table.licensepage) }}{{ $license = index . 0 }}{{ end -}}
+
+{{- /* `hugo new content` makes drafts, and Hugo leaves those out without a word. */ -}}
+{{- if not site.Home.RelPermalink -}}
+  {{- warnf "Contactsheet: the site has no home page, because %s/_index.md is a draft or has a date in the future. Delete the draft line in it." (partialCached "text/content.html" "content") -}}
+{{- end -}}
+{{- /* A note or the license that leads to a page that isn't there is left out, as a menu link is. */ -}}
+{{- $kept := slice -}}
+{{- range $notes -}}
+  {{- $note := . -}}
+  {{- if partial "text/missing.html" .href -}}
+    {{- warnf "Contactsheet: the link %q in hugo.toml leads to %s, but the site has no such page, so it was left out." .title (partial "text/word.html" .given) -}}
+    {{- $note = merge . (dict "href" "") -}}
+  {{- else if .href -}}
+    {{- $links = $links | append (dict "label" .title "address" .href) -}}
+  {{- end -}}
+  {{- $kept = $kept | append $note -}}
+{{- end -}}
+{{- $notes = $kept -}}
+{{- with $license -}}
+  {{- if partial "text/missing.html" .href -}}
+    {{- warnf "Contactsheet: the link %q in hugo.toml leads to %s, but the site has no such page, so it was left out." .label (partial "text/word.html" $table.licensepage.href) -}}
+    {{- $license = false -}}
+  {{- else -}}
+    {{- $links = $links | append (dict "label" .label "address" .href) -}}
+  {{- end -}}
+{{- end -}}
+{{- $lost := slice -}}
+{{- range $links -}}
+  {{- $label := .label -}}
+  {{- with partial "text/lost.html" (string .address) -}}
+    {{- $lost = $lost | append (printf "%s isn't on the site, but a link in hugo.toml leads to it: %q. Delete the draft line in it, or check that its date isn't in the future." . $label) -}}
+  {{- end -}}
+{{- end -}}
+{{- range uniq $lost }}{{ warnf "Contactsheet: %s" . }}{{ end -}}
+
+{{- /* The site's name is its title, or the owner's name. */ -}}
+{{- $title := partial "text/plain.html" site.Title -}}
+{{- $author := partial "text/plain.html" $table.author.name -}}
+{{- $name := $title | default $author -}}
+{{- if not $name }}{{ errorf "Contactsheet: hugo.toml has no title and no params.author.name. The site needs one of them for its name." }}{{ end -}}
+{{- $description := partial "text/plain.html" $params.description -}}
+{{- $copyright := partial "text/plain.html" site.Copyright | replaceRE `\{year\}` (string now.Year) -}}
+{{- $image := dict "src" (partial "text/word.html" $table.defaultimage.src) "alt" (partial "text/plain.html" $table.defaultimage.alt) -}}
+{{- $missing := slice -}}
+{{- range $key, $value := dict "title" $title "copyright" $copyright "params.author.name" $author "params.description" $description "params.defaultImage" (and $image.src $image.alt) -}}
+  {{- if not $value }}{{ $missing = $missing | append $key }}{{ end -}}
+{{- end -}}
+{{- with $missing }}{{ warnf "Contactsheet: hugo.toml has no %s. Search engines and shared links use %s." (partial "text/list.html" .) (cond (eq (len .) 1) "it" "them") }}{{ end -}}
+{{- return dict
+  "title" $name
+  "tagline" (partial "text/plain.html" $params.tagline)
+  "description" $description
+  "locale" (partial "text/word.html" (partial "compat/locale.html" .) | default "en")
+  "author" ($author | default $name)
+  "roles" $roles
+  "nav" $nav
+  "edge" (partial "text/plain.html" $table.film.edgetext)
+  "key" (partial "text/plain.html" $table.film.key)
+  "lead" (partial "text/plain.html" $table.home.lead)
+  "notes" $notes
+  "email" (partial "text/word.html" $table.contact.email)
+  "form" (partial "href.html" $table.contact.form)
+  "copyright" $copyright
+  "license" $license
+  "social" (partial "links.html" $params.social)
+  "image" $image
+  "credit" (partial "text/true.html" $params.credit)
+-}}

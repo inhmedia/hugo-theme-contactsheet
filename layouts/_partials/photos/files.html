@@ -1,0 +1,42 @@
+{{- /* Every file in a folder and the folders in it, with its path from the
+site's folder and its size, following symlinked folders. "." is the whole site,
+without what Hugo makes and what isn't content. With "pictures", only the files
+photos/kind.html knows by name. With "git" false, no .git folders. "skip" is a
+list of paths from the site's folder to leave out. Nothing when there's no such
+folder.
+
+  partial "photos/files.html" (dict "folder" "static" "pictures" false) */ -}}
+{{- $folder := .folder -}}
+{{- $pictures := .pictures -}}
+{{- $depth := .depth | default 0 -}}
+{{- $git := ne (printf "%v" .git) "false" -}}
+{{- $skips := .skip | default slice -}}
+{{- $out := slice -}}
+{{- $list := try (os.ReadDir $folder) -}}
+{{- /* A symlinked folder that leads back up would go round for ever. */ -}}
+{{- if and (not $list.Err) (lt $depth 24) -}}
+  {{- range $list.Value -}}
+    {{- $path := .Name -}}
+    {{- $skip := false -}}
+    {{- if eq $folder "." -}}
+      {{- $skip = or (hasPrefix .Name ".") (in (slice "public" "resources" "static" "assets" "themes" "layouts" "archetypes" "data" "i18n" "_vendor" "node_modules") .Name) -}}
+    {{- else -}}
+      {{- $path = printf "%s/%s" $folder .Name -}}
+      {{- $skip = and (not $git) (eq .Name ".git") -}}
+    {{- end -}}
+    {{- $skip = or $skip (in $skips $path) -}}
+    {{- /* os.ReadDir gives a symlink as a file of its own size. os.Stat follows it. */ -}}
+    {{- $dir := .IsDir -}}
+    {{- $size := .Size -}}
+    {{- if and (not $dir) (not $skip) -}}
+      {{- with try (os.Stat $path) }}{{ if not .Err }}{{ $dir = .Value.IsDir }}{{ $size = .Value.Size }}{{ end }}{{ end -}}
+    {{- end -}}
+    {{- if $skip -}}
+    {{- else if $dir -}}
+      {{- range partial "photos/files.html" (dict "folder" $path "pictures" $pictures "git" $git "skip" $skips "depth" (add $depth 1)) }}{{ $out = $out | append . }}{{ end -}}
+    {{- else if or (not $pictures) (partial "photos/kind.html" .Name) -}}
+      {{- $out = $out | append (dict "path" $path "size" $size) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

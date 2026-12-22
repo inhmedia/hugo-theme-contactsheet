@@ -1,0 +1,22 @@
+# Defaults the theme gives every site that uses it. Hugo takes [params],
+# [menus] and [outputFormats] from here. Everything else has to be in the
+# site's own hugo.toml (see exampleSite/hugo.toml).
+
+[module.hugoVersion]
+  # WebP images need the extended edition before Hugo 0.153.
+  extended = true
+  min = "0.147.6"
+
+[outputFormats.rss]
+  # The feed is at /rss.xml, not /index.xml.
+  baseName = "rss"
+
+[outputFormats.llms]
+  mediaType = "text/plain"
+  baseName = "llms"
+  isPlainText = true
+  notAlternative = true
+  permalinkable = false
+
+[params]
+  credit = true

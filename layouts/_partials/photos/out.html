@@ -1,0 +1,11 @@
+{{- /* The folder Hugo builds into, from the site's folder: { path, set }, where
+set is publishDir from the settings files or from HUGO_PUBLISHDIR, or "" when
+they don't say, and path is that or "public". A folder given with -d or
+--destination isn't seen.
+
+  partialCached "photos/out.html" "out" */ -}}
+{{- $set := "" -}}
+{{- range partial "photos/setting.html" "publishDir" }}{{ with .value }}{{ $set = string . }}{{ end }}{{ end -}}
+{{- with os.Getenv "HUGO_PUBLISHDIR" }}{{ $set = . }}{{ end -}}
+{{- $set = strings.TrimSuffix "/" (strings.TrimPrefix "./" (replace $set "\\" "/")) -}}
+{{- return dict "path" ($set | default "public") "set" $set -}}

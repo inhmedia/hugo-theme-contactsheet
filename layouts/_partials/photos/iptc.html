@@ -1,0 +1,33 @@
+{{- /* Whether IPTC data names a place: the city, the sublocation, the state, the
+country or its code, or the location by name or code (record 2, datasets 90, 92,
+95, 101, 100, 27 and 26), with a value. Each dataset is 0x1C, the record, the
+dataset, and its length in two bytes, or in more when the first of them has its
+top bit set. This reads them in turn, so a value can't pass for one.
+
+  partial "photos/iptc.html" $bytes */ -}}
+{{- $d := . -}}
+{{- $found := false -}}
+{{- $at := 0 -}}
+{{- $places := slice 26 27 90 92 95 100 101 -}}
+{{- /* A photo with many keywords has many datasets. */ -}}
+{{- range seq 2000 -}}
+  {{- if and (ge $at 0) (not $found) (lt (add $at 4) (len $d)) -}}
+    {{- if eq (int (index $d $at)) 28 -}}
+      {{- $record := int (index $d (add $at 1)) -}}
+      {{- $set := int (index $d (add $at 2)) -}}
+      {{- $size := partial "photos/number.html" (dict "data" $d "at" (add $at 3) "size" 2 "big" true) -}}
+      {{- $start := add $at 5 -}}
+      {{- if ge $size 32768 -}}
+        {{- $bytes := sub $size 32768 -}}
+        {{- $size = -1 -}}
+        {{- if in (slice 2 4) $bytes }}{{ $size = partial "photos/number.html" (dict "data" $d "at" $start "size" $bytes "big" true) }}{{ end -}}
+        {{- $start = add $start $bytes -}}
+      {{- end -}}
+      {{- if and (eq $record 2) (in $places $set) (gt $size 0) }}{{ $found = true }}{{ end -}}
+      {{- $at = cond (ge $size 0) (add $start $size) -1 -}}
+    {{- else -}}
+      {{- $at = -1 -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $found -}}

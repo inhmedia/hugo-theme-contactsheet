@@ -1,0 +1,11 @@
+{{- /* A number from the front matter as it was typed. YAML takes a number with a
+zero in front for an octal one, so `roll: 0412` without quotes comes out as 266 or loses the zero.
+
+  partial "text/typed.html" (dict "page" $page "name" "roll") */ -}}
+{{- $value := index .page.Params (lower .name) -}}
+{{- $out := partial "text/plain.html" $value -}}
+{{- $file := partial "text/file.html" .page -}}
+{{- if and (findRE `^(u?int|float)` (printf "%T" $value)) (partial "text/there.html" $file) -}}
+  {{- range findRESubmatch (printf `(?mi)^\s*"?%s"?\s*[:=][ \t]*(0\d+)[ \t]*(#.*)?\r?$` .name) (index (split (strings.TrimPrefix "---" (readFile $file)) "\n---") 0) 1 }}{{ $out = index . 1 }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

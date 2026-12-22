@@ -1,0 +1,15 @@
+{{- /* The file in the site's folder that Hugo publishes as it is at an address
+from the site's root, such as "static/menu.pdf" for "/menu.pdf", or "" when no
+folder of photos/statics.html has it.
+
+  partial "text/static.html" "/menu.pdf" */ -}}
+{{- $out := "" -}}
+{{- $path := strings.TrimPrefix "/" . -}}
+{{- range partialCached "photos/statics.html" "statics" -}}
+  {{- $inner := $path -}}
+  {{- $fits := true -}}
+  {{- with .target }}{{ $fits = hasPrefix $path (printf "%s/" .) }}{{ $inner = strings.TrimPrefix (printf "%s/" .) $path }}{{ end -}}
+  {{- $file := printf "%s/%s" .source $inner -}}
+  {{- if and (not $out) $fits $inner (partial "text/there.html" $file) }}{{ with try (os.Stat $file) }}{{ if and (not .Err) (not .Value.IsDir) }}{{ $out = $file }}{{ end }}{{ end }}{{ end -}}
+{{- end -}}
+{{- return $out -}}

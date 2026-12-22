@@ -1,0 +1,12 @@
+{{- /* The path of a page's file from the site's folder, for messages and for
+reading what's beside it: "content/work/arcade/index.md".
+
+  partial "text/file.html" $page */ -}}
+{{- $path := printf "content%s" .Path -}}
+{{- with .File -}}
+  {{- $path = printf "content/%s" (replace .Path "\\" "/") -}}
+  {{- $full := replace .Filename "\\" "/" -}}
+  {{- $root := printf "%s/" (replace hugo.WorkingDir "\\" "/") -}}
+  {{- if hasPrefix $full $root }}{{ $path = strings.TrimPrefix $root $full }}{{ end -}}
+{{- end -}}
+{{- return $path -}}

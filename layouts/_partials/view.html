@@ -1,0 +1,100 @@
+{{- /* What a page shows: its words, its photos and what search engines are told.
+The head and the page read the same one. Call it through partialCached.
+
+  partialCached "view.html" . .RelPermalink */ -}}
+{{- $page := . -}}
+{{- $site := partialCached "settings.html" . -}}
+{{- $all := partialCached "series/all.html" . -}}
+{{- $file := partial "text/file.html" . -}}
+{{- $title := partial "text/title.html" . -}}
+{{- $view := dict
+  "title" $title
+  "heading" (partial "text/plain.html" .Params.heading | default $title)
+  "description" (partial "text/plain.html" .Description)
+  "type" "WebPage"
+  "noindex" (partial "text/true.html" .Params.noindex)
+  "canonical" true
+  "url" .Permalink
+  "crumbs" slice
+  "photos" slice
+  "skip" (dict "label" "Skip to the text" "to" "text")
+-}}
+{{- $sheet := dict "label" "Skip to the contact sheet" "to" "sheet" -}}
+
+{{- if .IsHome -}}
+  {{- $rolls := slice -}}
+  {{- $photos := slice -}}
+  {{- range $all -}}
+    {{- $shown := partial "photos/shown.html" (partial "series/most-finals.html" .photos) -}}
+    {{- $rolls = $rolls | append (dict "series" . "photos" $shown) -}}
+    {{- range $shown }}{{ $photos = $photos | append . }}{{ end -}}
+  {{- end -}}
+  {{- $first := false -}}
+  {{- range $photos }}{{ if and .final (not $first) }}{{ $first = . }}{{ end }}{{ end -}}
+  {{- if and $photos (not $first) }}{{ $first = index $photos 0 }}{{ end -}}
+  {{- $title = $site.title -}}
+  {{- with $site.roles }}{{ $title = printf "%s, %s" $title (lower (partial "text/list.html" .)) }}{{ end -}}
+  {{- if gt (strings.RuneCount $title) 60 }}{{ $title = $site.title }}{{ end -}}
+  {{- $view = merge $view (dict "title" $title "description" $site.description "type" "CollectionPage" "series" $all "rolls" $rolls "photos" $photos "first" $first "tall" (partial "shapes/tall.html" $photos) "skip" $sheet) -}}
+
+{{- else if eq .Kind "404" -}}
+  {{- $view = merge $view (dict "title" "Page not found" "heading" "Page not found" "description" (printf "This address isn’t on %s’s site. It may have moved, or the link may be mistyped." $site.title) "noindex" true "canonical" false "list" $all) -}}
+
+{{- else if eq .Kind "section" -}}
+  {{- $view = merge $view (dict "type" "CollectionPage") -}}
+
+{{- else if eq .Section "work" -}}
+  {{- $series := false -}}
+  {{- $at := 0 -}}
+  {{- range $index, $one := $all }}{{ if eq .key $page.Path }}{{ $series = $one }}{{ $at = $index }}{{ end }}{{ end -}}
+  {{- /* A series that isn't listed still has a page. */ -}}
+  {{- if not $series }}{{ range partial "series/circled.html" (slice (partialCached "series/open.html" . .Path)) }}{{ $series = . }}{{ end }}{{ $all = slice }}{{ end -}}
+  {{- /* The list wraps around, like the frames do. With two series, one link is enough. */ -}}
+  {{- $others := slice -}}
+  {{- $count := len $all -}}
+  {{- if gt $count 2 }}{{ $others = $others | append (dict "label" "Previous series" "series" (index $all (mod (add $at $count -1) $count))) }}{{ end -}}
+  {{- if gt $count 1 }}{{ $others = $others | append (dict "label" "Next series" "series" (index $all (mod (add $at 1) $count))) }}{{ end -}}
+  {{- $photos := partial "photos/shown.html" $series.photos -}}
+  {{- $first := false -}}
+  {{- $finals := slice -}}
+  {{- range $photos -}}
+    {{- if eq .id $series.cover.id }}{{ $first = . }}{{ end -}}
+    {{- if .final }}{{ $finals = $finals | append .number }}{{ end -}}
+  {{- end -}}
+  {{- $film := slice -}}
+  {{- with $series.edge }}{{ $film = $film | append . }}{{ end -}}
+  {{- with $series.roll }}{{ $film = $film | append (printf "roll %s" .) }}{{ end -}}
+  {{- $facts := slice -}}
+  {{- with $film }}{{ $facts = $facts | append (dict "name" "Film" "value" (delimit . ", ")) }}{{ end -}}
+  {{- with $photos }}{{ $facts = $facts | append (dict "name" "Frames" "value" (cond (gt (len .) 1) (printf "%d to %d" (index . 0).number (index . (sub (len .) 1)).number) (string (index . 0).number))) }}{{ end -}}
+  {{- with $finals }}{{ $facts = $facts | append (dict "name" "Finals" "value" (partial "text/list.html" .)) }}{{ end -}}
+  {{- $view = merge $view (dict "title" $series.title "heading" $series.heading "description" $series.description "noindex" (or $series.noindex (not $series.ok)) "type" "ImageGallery" "work" $series "photos" $photos "first" $first "tall" (partial "shapes/tall.html" $photos) "others" $others "facts" $facts "skip" $sheet) -}}
+
+{{- else -}}
+  {{- if not (partial "text/plain.html" .Title) -}}
+    {{- warnf "Contactsheet: %s has no title, so it isn't in the sitemap or llms.txt." $file -}}
+    {{- $view = merge $view (dict "noindex" true) -}}
+  {{- end -}}
+  {{- with partial "text/word.html" .Params.image -}}
+    {{- $image := partial "photos/find.html" (dict "page" $page "name" (partial "text/composed.html" .)) -}}
+    {{- $alt := partial "text/plain.html" $page.Params.imageAlt -}}
+    {{- if not $image -}}
+      {{- errorf "Contactsheet: %s lists %q in image, but that file isn't beside the page, or in %s/ or assets/." $file . (partialCached "text/content.html" "content") -}}
+    {{- else if not $alt -}}
+      {{- errorf "Contactsheet: %s has an image and no imageAlt. Describe the image in imageAlt." $file -}}
+    {{- else -}}
+      {{- $photo := partial "photos/open.html" (dict "image" $image "key" (printf "%s %s" $page.Path .) "name" (printf "%q in %s" . $file)) -}}
+      {{- if $photo }}{{ $view = merge $view (dict "image" (merge $photo (dict "alt" $alt "caption" (partial "text/plain.html" $page.Params.imageCaption)))) }}
+      {{- else }}{{ errorf "Contactsheet: %s can't use %q. %s" $file . (partial "photos/refuse.html" .) }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $contact := partial "text/true.html" .Params.contact -}}
+  {{- $photos := slice -}}
+  {{- if partial "text/true.html" .Params.finals }}{{ range $all }}{{ range partial "photos/shown.html" .finals }}{{ $photos = $photos | append . }}{{ end }}{{ end }}{{ end -}}
+  {{- $view = merge $view (dict "photos" $photos "contact" $contact "type" (cond (partial "text/true.html" .Params.about) "AboutPage" (cond $contact "ContactPage" "WebPage"))) -}}
+{{- end -}}
+
+{{- if and (not .IsHome) (ne .Kind "404") -}}
+  {{- $view = merge $view (dict "crumbs" (slice (dict "name" $site.title "url" site.Home.Permalink) (dict "name" $view.title "url" .Permalink))) -}}
+{{- end -}}
+{{- return $view -}}

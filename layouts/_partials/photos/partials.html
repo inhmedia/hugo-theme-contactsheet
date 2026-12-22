@@ -1,0 +1,35 @@
+{{- /* The files Hugo uses for the theme's partials text/image.html and
+text/link.html, which the render hooks call, as a dict of image and link, each
+{ file, theme, probe }: the first layer of templates that has one, in
+_partials/ or partials/ (see photos/layouts.html). theme says whether that layer
+is this theme's own, and probe whether the file still has the lines the check in
+photos/private.html asks. Nothing for a kind no layer in the site's folder has.
+
+  partialCached "photos/partials.html" "partials" */ -}}
+{{- $out := dict -}}
+{{- range $kind := slice "image" "link" -}}
+  {{- range $layer := partialCached "photos/layouts.html" "layouts" -}}
+    {{- if not (index $out $kind) -}}
+      {{- $found := "" -}}
+      {{- $theme := false -}}
+      {{- range $root := $layer.roots -}}
+        {{- range $inner := slice (printf "_partials/text/%s.html" $kind) (printf "partials/text/%s.html" $kind) "_partials/photos/private.html" -}}
+          {{- if or (not $root.target) (hasPrefix $inner (printf "%s/" $root.target)) -}}
+            {{- $file := path.Join $root.source (strings.TrimPrefix (printf "%s/" $root.target) $inner) -}}
+            {{- /* os.ReadDir sees only the site's own files, where os.Stat and fileExists also find a theme's. */ -}}
+            {{- $there := false }}{{ with try (os.ReadDir (path.Dir $file)) }}{{ if not .Err }}{{ range .Value }}{{ if and (eq .Name (path.Base $file)) (not .IsDir) }}{{ $there = true }}{{ end }}{{ end }}{{ end }}{{ end -}}
+            {{- if $there -}}
+              {{- if hasSuffix $inner "private.html" }}{{ $theme = true }}{{ else if not $found }}{{ $found = $file }}{{ end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- with $found -}}
+        {{- $text := "" -}}
+        {{- with try (readFile .) }}{{ with .Value }}{{ $text = . }}{{ end }}{{ end -}}
+        {{- $out = merge $out (dict $kind (dict "file" . "theme" $theme "probe" (strings.Contains $text "contactsheet:probe"))) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

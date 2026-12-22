@@ -1,0 +1,10 @@
+{{- /* The full address of a path that href.html returned, for canonical tags,
+feeds and structured data.
+
+  partial "absolute.html" (partial "href.html" "/licensing/") */ -}}
+{{- $out := string . -}}
+{{- if and (hasPrefix $out "/") (not (hasPrefix $out "//")) -}}
+  {{- $home := urls.Parse site.Home.Permalink -}}
+  {{- with $home.Host }}{{ $out = printf "%s://%s%s" $home.Scheme . $out }}{{ end -}}
+{{- end -}}
+{{- return $out -}}
